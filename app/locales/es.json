@@ -1,0 +1,117 @@
+{
+  "nav": {
+    "servers": "Servidores y Red",
+    "pdf": "Diagnóstico PDF",
+    "settings": "Configuración",
+    "scan": "Escanear ahora",
+    "logout": "Salir",
+    "logoutTitle": "Cerrar sesión",
+    "login": "Entrar",
+    "readonly": "Solo lectura",
+    "plugins": "Plugins",
+    "language": "Idioma"
+  },
+  "stats": {
+    "hosts": "Dispositivos activos",
+    "ports": "Puertos abiertos",
+    "last": "Última verificación",
+    "next": "Próxima verificación"
+  },
+  "search": {
+    "placeholder": "Buscar por IP, puerto, protocolo o servicio…"
+  },
+  "login": {
+    "title": "Acceso administrativo",
+    "user": "Usuario",
+    "pass": "Contraseña",
+    "hint": "Entre para habilitar el escaneo manual, la configuración, las ediciones y el informe de diagnóstico."
+  },
+  "reboot": {
+    "title": "Reiniciar NAS",
+    "confirm": "Confirmar reinicio",
+    "warn": "Todos los servicios de este NAS quedarán fuera de línea durante el reinicio."
+  },
+  "upgrade": {
+    "title": "Actualizar app de TrueNAS",
+    "confirm": "Confirmar actualización"
+  },
+  "common": {
+    "cancel": "Cancelar",
+    "save": "Guardar",
+    "close": "Cerrar",
+    "loading": "Cargando…",
+    "error": "Error"
+  },
+  "status": {
+    "online": "En línea",
+    "offline": "Fuera de línea",
+    "ok": "OK",
+    "alert": "Alerta"
+  },
+  "storj": {
+    "title": "Cuentas Storj",
+    "refresh": "Actualizar",
+    "nodes": "Nodos"
+  },
+  "plugins": {
+    "overflow": "Plugins"
+  },
+  "colors": {
+    "title": "Colores de las tarjetas NAS",
+    "hint": "Los 10 esquemas predeterminados se pueden personalizar. El fondo y el acento valen para Servidores y Red y para los plugins.",
+    "restore": "Restaurar predeterminado",
+    "bg": "Fondo",
+    "accent": "Acento",
+    "scheme": "Esquema",
+    "mapTitle": "Esquema por servidor",
+    "mapHint": "Opcional. Sin elección, el servidor usa la rotación automática de los 10 esquemas.",
+    "mapEmpty": "Todavía no hay un servidor dedicado visible.",
+    "auto": "Automático"
+  },
+  "home": {
+    "dedicated": "Servidores con rango dedicado",
+    "others": "Otros dispositivos de la red",
+    "scanning": "Verificando la red…",
+    "autoScan": "Verificación automática cada",
+    "subnets": "subredes",
+    "dockerOff": "no disponible",
+    "inProgress": "en curso",
+    "scanningBtn": "Escaneando…",
+    "noRange": "Ningún rango configurado.",
+    "dedSearch": "Ningún servidor dedicado activo coincide con la búsqueda.",
+    "dedInactive": "Ningún servidor dedicado está activo ahora.",
+    "firstScan": "Primera verificación en curso…",
+    "otherSearch": "Ningún otro dispositivo coincide con la búsqueda.",
+    "noOthers": "No se encontró otro dispositivo activo.",
+    "serverTime": "Hora del servidor",
+    "localRead": "lectura local TCP/UDP",
+    "noPorts": "No se encontró ningún puerto abierto en los puertos verificados.",
+    "noReply": "Sin respuesta en la última verificación.",
+    "port": "puerto",
+    "ports": "puertos",
+    "portTitle": "Puerto",
+    "discovering": "Descubriendo IPs",
+    "active": "activos"
+  },
+  "device": {
+    "router": "Router",
+    "ap": "Punto de acceso",
+    "pc": "PC",
+    "phone": "Teléfono",
+    "tv": "TV",
+    "printer": "Impresora",
+    "camera": "Cámara",
+    "iot": "IoT",
+    "console": "Consola",
+    "unknown": "Dispositivo",
+    "vendor": "Fabricante",
+    "unknownVendor": "Desconocido"
+  },
+  "src": {
+    "manual": "manual",
+    "title": "título",
+    "banner": "banner",
+    "default": "predeterminado",
+    "server": "servidor"
+  }
+}

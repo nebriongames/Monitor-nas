@@ -1,0 +1,117 @@
+{
+  "nav": {
+    "servers": "Servidores e Rede",
+    "pdf": "Diagnóstico PDF",
+    "settings": "Configurações",
+    "scan": "Escanear agora",
+    "logout": "Sair",
+    "logoutTitle": "Encerrar sessão",
+    "login": "Entrar",
+    "readonly": "Somente leitura",
+    "plugins": "Plugins",
+    "language": "Idioma"
+  },
+  "stats": {
+    "hosts": "Dispositivos ativos",
+    "ports": "Portas abertas",
+    "last": "Última verificação",
+    "next": "Próxima verificação"
+  },
+  "search": {
+    "placeholder": "Buscar por IP, porta, protocolo ou serviço…"
+  },
+  "login": {
+    "title": "Acesso administrativo",
+    "user": "Usuário",
+    "pass": "Senha",
+    "hint": "Entre para liberar escaneamento manual, configurações, edições e relatório de diagnóstico."
+  },
+  "reboot": {
+    "title": "Reiniciar NAS",
+    "confirm": "Confirmar reinício",
+    "warn": "Todos os serviços deste NAS ficarão offline durante o reinício."
+  },
+  "upgrade": {
+    "title": "Atualizar app do TrueNAS",
+    "confirm": "Confirmar upgrade"
+  },
+  "common": {
+    "cancel": "Cancelar",
+    "save": "Salvar",
+    "close": "Fechar",
+    "loading": "Carregando…",
+    "error": "Erro"
+  },
+  "status": {
+    "online": "Online",
+    "offline": "Offline",
+    "ok": "OK",
+    "alert": "Alerta"
+  },
+  "storj": {
+    "title": "Contas Storj",
+    "refresh": "Atualizar",
+    "nodes": "Nós"
+  },
+  "plugins": {
+    "overflow": "Plugins"
+  },
+  "colors": {
+    "title": "Cores dos cards de NAS",
+    "hint": "Os 10 esquemas padrão podem ser personalizados. Fundo e destaque valem para a aba Servidores e Rede e para os plugins.",
+    "restore": "Restaurar padrão",
+    "bg": "Fundo",
+    "accent": "Destaque",
+    "scheme": "Esquema",
+    "mapTitle": "Esquema por servidor",
+    "mapHint": "Opcional. Sem escolha, o servidor usa a rotação automática dos 10 esquemas.",
+    "mapEmpty": "Nenhum servidor dedicado visível ainda.",
+    "auto": "Automático"
+  },
+  "home": {
+    "dedicated": "Servidores com faixa dedicada",
+    "others": "Outros dispositivos da rede",
+    "scanning": "Verificando a rede…",
+    "autoScan": "Verificação automática a cada",
+    "subnets": "sub-redes",
+    "dockerOff": "indisponível",
+    "inProgress": "em andamento",
+    "scanningBtn": "Escaneando…",
+    "noRange": "Nenhuma faixa configurada.",
+    "dedSearch": "Nenhum servidor dedicado ativo corresponde à busca.",
+    "dedInactive": "Nenhum servidor dedicado ativo no momento.",
+    "firstScan": "Primeira verificação em andamento…",
+    "otherSearch": "Nenhum outro dispositivo corresponde à busca.",
+    "noOthers": "Nenhum outro dispositivo ativo encontrado.",
+    "serverTime": "Hora do servidor",
+    "localRead": "leitura local TCP/UDP",
+    "noPorts": "Nenhuma porta aberta encontrada nas portas verificadas.",
+    "noReply": "Sem resposta na última verificação.",
+    "port": "porta",
+    "ports": "portas",
+    "portTitle": "Porta",
+    "discovering": "Descobrindo IPs",
+    "active": "ativos"
+  },
+  "device": {
+    "router": "Roteador",
+    "ap": "Ponto de acesso",
+    "pc": "PC",
+    "phone": "Celular",
+    "tv": "TV",
+    "printer": "Impressora",
+    "camera": "Câmera",
+    "iot": "IoT",
+    "console": "Console",
+    "unknown": "Dispositivo",
+    "vendor": "Fabricante",
+    "unknownVendor": "Desconhecido"
+  },
+  "src": {
+    "manual": "manual",
+    "title": "título",
+    "banner": "banner",
+    "default": "padrão",
+    "server": "servidor"
+  }
+}

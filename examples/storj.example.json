@@ -1,0 +1,20 @@
+[
+  {
+    "nas": "NAS-A",
+    "dono": "A",
+    "sub": "node-alpha",
+    "email": "owner-a@example.com"
+  },
+  {
+    "nas": "NAS-A",
+    "dono": "B",
+    "sub": "node-beta",
+    "email": "owner-b@example.com"
+  },
+  {
+    "nas": "NAS-B",
+    "dono": "A",
+    "sub": "node-gamma",
+    "email": "owner-a@example.com"
+  }
+]

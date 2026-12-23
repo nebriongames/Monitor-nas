@@ -1,0 +1,31 @@
+# -*- coding: utf-8 -*-
+from i18n import SUPPORTED, flatten_keys, load_locale, locale_key_sets, normalize_lang, translate
+
+
+def test_three_languages_present():
+    assert set(SUPPORTED) == {"pt-BR", "en", "es"}
+    for code in SUPPORTED:
+        data = load_locale(code)
+        assert "nav" in data and "login" in data
+
+
+def test_key_parity():
+    sets = locale_key_sets()
+    base = sets["pt-BR"]
+    assert base
+    for code, keys in sets.items():
+        assert keys == base, "chaves diferentes em %s: %s" % (code, sorted(base.symmetric_difference(keys)))
+
+
+def test_normalize_and_translate():
+    assert normalize_lang("pt") == "pt-BR"
+    assert normalize_lang("es-MX") == "es"
+    assert normalize_lang("en-US") == "en"
+    assert translate("en", "nav.login") == "Sign in"
+    assert translate("es", "nav.settings") == "Configuración"
+    assert translate("pt-BR", "colors.restore") == "Restaurar padrão"
+    assert translate("en", "colors.restore") == "Restore defaults"
+    assert translate("es", "colors.auto") == "Automático"
+    assert translate("en", "home.others") == "Other devices on the network"
+    assert translate("en", "device.router") == "Router"
+    assert translate("es", "home.noRange") == "Ningún rango configurado."

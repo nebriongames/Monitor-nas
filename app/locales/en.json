@@ -1,0 +1,117 @@
+{
+  "nav": {
+    "servers": "Servers and Network",
+    "pdf": "PDF Diagnostics",
+    "settings": "Settings",
+    "scan": "Scan now",
+    "logout": "Sign out",
+    "logoutTitle": "End session",
+    "login": "Sign in",
+    "readonly": "Read only",
+    "plugins": "Plugins",
+    "language": "Language"
+  },
+  "stats": {
+    "hosts": "Active devices",
+    "ports": "Open ports",
+    "last": "Last check",
+    "next": "Next check"
+  },
+  "search": {
+    "placeholder": "Search by IP, port, protocol or service…"
+  },
+  "login": {
+    "title": "Administrator access",
+    "user": "Username",
+    "pass": "Password",
+    "hint": "Sign in to unlock manual scans, settings, edits and the diagnostic report."
+  },
+  "reboot": {
+    "title": "Reboot NAS",
+    "confirm": "Confirm reboot",
+    "warn": "All services on this NAS will go offline during the reboot."
+  },
+  "upgrade": {
+    "title": "Upgrade TrueNAS app",
+    "confirm": "Confirm upgrade"
+  },
+  "common": {
+    "cancel": "Cancel",
+    "save": "Save",
+    "close": "Close",
+    "loading": "Loading…",
+    "error": "Error"
+  },
+  "status": {
+    "online": "Online",
+    "offline": "Offline",
+    "ok": "OK",
+    "alert": "Alert"
+  },
+  "storj": {
+    "title": "Storj accounts",
+    "refresh": "Refresh",
+    "nodes": "Nodes"
+  },
+  "plugins": {
+    "overflow": "Plugins"
+  },
+  "colors": {
+    "title": "NAS card colors",
+    "hint": "The 10 default schemes can be customized. Background and accent apply to Servers and Network and to plugins.",
+    "restore": "Restore defaults",
+    "bg": "Background",
+    "accent": "Accent",
+    "scheme": "Scheme",
+    "mapTitle": "Scheme per server",
+    "mapHint": "Optional. Without a choice, the server uses the automatic rotation of the 10 schemes.",
+    "mapEmpty": "No dedicated server is visible yet.",
+    "auto": "Automatic"
+  },
+  "home": {
+    "dedicated": "Servers with a dedicated range",
+    "others": "Other devices on the network",
+    "scanning": "Scanning the network…",
+    "autoScan": "Automatic scan every",
+    "subnets": "subnets",
+    "dockerOff": "unavailable",
+    "inProgress": "in progress",
+    "scanningBtn": "Scanning…",
+    "noRange": "No range configured.",
+    "dedSearch": "No active dedicated server matches the search.",
+    "dedInactive": "No dedicated server is active right now.",
+    "firstScan": "First scan in progress…",
+    "otherSearch": "No other device matches the search.",
+    "noOthers": "No other active device found.",
+    "serverTime": "Server time",
+    "localRead": "local TCP/UDP read",
+    "noPorts": "No open port found among the checked ports.",
+    "noReply": "No response on the last check.",
+    "port": "port",
+    "ports": "ports",
+    "portTitle": "Port",
+    "discovering": "Discovering IPs",
+    "active": "active"
+  },
+  "device": {
+    "router": "Router",
+    "ap": "Access point",
+    "pc": "PC",
+    "phone": "Phone",
+    "tv": "TV",
+    "printer": "Printer",
+    "camera": "Camera",
+    "iot": "IoT",
+    "console": "Console",
+    "unknown": "Device",
+    "vendor": "Vendor",
+    "unknownVendor": "Unknown"
+  },
+  "src": {
+    "manual": "manual",
+    "title": "title",
+    "banner": "banner",
+    "default": "default",
+    "server": "server"
+  }
+}

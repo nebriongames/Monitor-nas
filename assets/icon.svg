@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Monitor NAS">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0ea5e9"/>
+      <stop offset="1" stop-color="#6366f1"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="#0b1224"/>
+  <rect x="10" y="10" width="108" height="108" rx="24" fill="url(#g)"/>
+  <rect x="28" y="30" width="72" height="22" rx="6" fill="#0b1224" opacity=".88"/>
+  <rect x="28" y="58" width="72" height="22" rx="6" fill="#0b1224" opacity=".88"/>
+  <rect x="28" y="86" width="72" height="14" rx="5" fill="#0b1224" opacity=".88"/>
+  <circle cx="40" cy="41" r="4" fill="#4ade80"/>
+  <circle cx="40" cy="69" r="4" fill="#38bdf8"/>
+  <circle cx="40" cy="93" r="3.5" fill="#f59e0b"/>
+  <rect x="52" y="38" width="38" height="6" rx="3" fill="#e0f2fe"/>
+  <rect x="52" y="66" width="30" height="6" rx="3" fill="#e0f2fe"/>
+  <rect x="52" y="90" width="24" height="5" rx="2.5" fill="#e0f2fe"/>
+</svg>

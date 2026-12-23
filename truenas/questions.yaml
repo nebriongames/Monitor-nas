@@ -1,0 +1,145 @@
+groups:
+  - name: Modo
+    description: Escolha host (painel), peer (agente LAN) ou externo (push)
+  - name: Rede
+    description: Porta e identificação do nó
+  - name: Armazenamento
+    description: Pasta persistente DATA_DIR
+  - name: TrueNAS
+    description: API Key opcional para pools, reboot e upgrades
+  - name: Plugins
+    description: Storj e limite de abas
+  - name: Idioma
+    description: Idioma padrão da interface
+
+questions:
+  - variable: mode
+    label: Modo
+    group: Modo
+    schema:
+      type: string
+      required: true
+      default: host
+      enum:
+        - value: host
+          description: Painel completo
+        - value: peer
+          description: Agente LAN
+        - value: externo
+          description: Agente remoto
+
+  - variable: data_dir
+    label: Pasta DATA_DIR
+    group: Armazenamento
+    schema:
+      type: hostpath
+      required: true
+      default: /mnt/tank/monitor-nas
+
+  - variable: node_name
+    label: Nome do nó
+    group: Rede
+    schema:
+      type: string
+      default: Monitor NAS
+      max_length: 40
+
+  - variable: node_id
+    label: ID do nó
+    group: Rede
+    schema:
+      type: string
+      default: nas-1
+      max_length: 40
+      show_if: [["mode", "!=", "host"]]
+
+  - variable: node_ip
+    label: IP do nó
+    group: Rede
+    schema:
+      type: string
+      default: ""
+      max_length: 45
+      show_if: [["mode", "=", "host"]]
+
+  - variable: port
+    label: Porta
+    group: Rede
+    schema:
+      type: int
+      default: 9184
+      min: 1
+      max: 65535
+      show_if: [["mode", "=", "host"]]
+
+  - variable: peer_port
+    label: Porta do agente
+    group: Rede
+    schema:
+      type: int
+      default: 9384
+      min: 1
+      max: 65535
+      show_if: [["mode", "!=", "host"]]
+
+  - variable: push_url
+    label: URL de push
+    group: Rede
+    schema:
+      type: string
+      default: ""
+      max_length: 200
+      show_if: [["mode", "=", "externo"]]
+
+  - variable: agent_token
+    label: Token do agente
+    group: Rede
+    schema:
+      type: string
+      default: ""
+      private: true
+      max_length: 128
+      show_if: [["mode", "=", "externo"]]
+
+  - variable: api_key
+    label: API Key TrueNAS
+    group: TrueNAS
+    schema:
+      type: string
+      default: ""
+      private: true
+      max_length: 128
+      description: "Opcional. Use para saúde de pools, reboot e upgrade de apps. Crie em Credenciais > API Keys."
+
+  - variable: enable_storj
+    label: Plugin Storj
+    group: Plugins
+    schema:
+      type: boolean
+      default: true
+      show_if: [["mode", "=", "host"]]
+
+  - variable: max_plugin_tabs
+    label: Abas de plugin
+    group: Plugins
+    schema:
+      type: int
+      default: 4
+      min: 1
+      max: 8
+      show_if: [["mode", "=", "host"]]
+
+  - variable: default_language
+    label: Idioma padrão
+    group: Idioma
+    schema:
+      type: string
+      default: pt-BR
+      enum:
+        - value: pt-BR
+          description: Português
+        - value: en
+          description: English
+        - value: es
+          description: Español
+      show_if: [["mode", "=", "host"]]

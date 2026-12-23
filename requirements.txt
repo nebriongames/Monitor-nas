@@ -1,0 +1,2 @@
+# A imagem usa apenas a biblioteca padrão do Python 3.11.
+# pytest entra só no ambiente de desenvolvimento/CI.
