@@ -1,0 +1,59 @@
+{
+  "nav": {
+    "servers": "Servidores e Rede",
+    "pdf": "Diagnóstico PDF",
+    "settings": "Configurações",
+    "scan": "Escanear agora",
+    "logout": "Sair",
+    "logoutTitle": "Encerrar sessão",
+    "login": "Entrar",
+    "readonly": "Somente leitura",
+    "plugins": "Plugins",
+    "language": "Idioma"
+  },
+  "stats": {
+    "hosts": "Dispositivos ativos",
+    "ports": "Portas abertas",
+    "last": "Última verificação",
+    "next": "Próxima verificação"
+  },
+  "search": {
+    "placeholder": "Buscar por IP, porta, protocolo ou serviço…"
+  },
+  "login": {
+    "title": "Acesso administrativo",
+    "user": "Usuário",
+    "pass": "Senha",
+    "hint": "Entre para liberar escaneamento manual, configurações, edições e relatório de diagnóstico."
+  },
+  "reboot": {
+    "title": "Reiniciar NAS",
+    "confirm": "Confirmar reinício",
+    "warn": "Todos os serviços deste NAS ficarão offline durante o reinício."
+  },
+  "upgrade": {
+    "title": "Atualizar app do TrueNAS",
+    "confirm": "Confirmar upgrade"
+  },
+  "common": {
+    "cancel": "Cancelar",
+    "save": "Salvar",
+    "close": "Fechar",
+    "loading": "Carregando…",
+    "error": "Erro"
+  },
+  "status": {
+    "online": "Online",
+    "offline": "Offline",
+    "ok": "OK",
+    "alert": "Alerta"
+  },
+  "storj": {
+    "title": "Contas Storj",
+    "refresh": "Atualizar",
+    "nodes": "Nós"
+  },
+  "plugins": {
+    "overflow": "Plugins"
+  }
+}

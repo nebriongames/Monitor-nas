@@ -1,0 +1,2626 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitor NAS</title>
+<style>
+:root{
+  --bg:#060a14;--card:#0e1729;--card2:#111d35;--line:#1d2b47;--line2:#273859;
+  --txt:#e8effa;--mut:#8b9dba;--acc:#38bdf8;--ind:#6366f1;--ok:#22c55e;--bad:#ef4444;--warn:#f59e0b;--vio:#a78bfa;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--txt);
+  background:radial-gradient(1200px 600px at 8% -12%,#142852 0%,transparent 58%),
+             radial-gradient(900px 520px at 105% 6%,#1e1745 0%,transparent 55%),var(--bg);
+  min-height:100vh;-webkit-font-smoothing:antialiased;
+}
+header{
+  position:sticky;top:0;z-index:20;backdrop-filter:blur(12px);
+  background:rgba(6,10,20,.86);border-bottom:1px solid var(--line);
+}
+.wrap{max-width:1860px;margin:0 auto;padding:14px 24px}
+@media (max-width:600px){.wrap{padding-left:14px;padding-right:14px}}
+.top{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.brand .logo{
+  width:38px;height:38px;border-radius:11px;flex:0 0 auto;display:grid;place-items:center;
+  background:linear-gradient(135deg,#0ea5e9,#6366f1);box-shadow:0 4px 14px rgba(14,165,233,.28);font-size:19px;
+}
+.brand-txt{min-width:0}
+.title-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+h1{font-size:19px;font-weight:700;letter-spacing:-.01em;margin:0;line-height:1.2}
+.ro-pill{
+  font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:999px;
+  background:rgba(148,163,184,.1);border:1px solid var(--line2);color:var(--mut);letter-spacing:.02em;
+}
+.sub{color:var(--mut);font-size:12px;margin-top:3px;line-height:1.35}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.vsep{width:1px;height:22px;background:var(--line2);margin:0 2px}
+.user-pill{
+  display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:999px;
+  background:#0f1d36;border:1px solid var(--line2);font-size:12.5px;font-weight:600;color:#dbeafe;
+}
+.user-pill .udot{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 7px var(--ok)}
+button{
+  font:inherit;font-size:13px;font-weight:500;cursor:pointer;border-radius:9px;
+  border:1px solid var(--line2);background:#13203a;color:var(--txt);padding:7px 12px;
+  display:inline-flex;align-items:center;gap:6px;transition:border-color .15s,background .15s,transform .08s;
+}
+button:hover{border-color:#3b5b92;background:#18294a}
+button:active{transform:translateY(1px)}
+button.primary{background:linear-gradient(135deg,#0284c7,#4f46e5);border-color:transparent;font-weight:600;box-shadow:0 2px 10px rgba(79,70,229,.28)}
+button.primary:hover{filter:brightness(1.08)}
+button.ghost{background:transparent;border-color:var(--line);color:var(--mut)}
+button.ghost:hover{color:var(--txt);border-color:var(--line2);background:#111c33}
+button:disabled{opacity:.5;cursor:default;transform:none}
+button svg{width:14px;height:14px;flex:0 0 auto}
+.pdf-age{font-size:10.5px;padding:1px 5px;border-radius:5px;background:rgba(56,189,248,.16);color:#7dd3fc;font-variant-numeric:tabular-nums}
+.hidden{display:none!important}
+
+/* KPIs */
+.stats{display:none !important;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0;width:100%}
+.stat{
+  background:linear-gradient(180deg,rgba(18,30,54,.92),rgba(13,22,40,.92));
+  border:1px solid var(--line);border-radius:12px;padding:13px 15px;position:relative;overflow:hidden;
+}
+.stat::before{content:"";position:absolute;left:0;top:0;right:0;height:2px;background:var(--accent,var(--acc));opacity:.85}
+.stat.s-hosts{--accent:#38bdf8}
+.stat.s-ports{--accent:#6366f1}
+.stat.s-last{--accent:#a78bfa}
+.stat.s-next{--accent:#22c55e}
+.stat{display:flex;flex-direction:column;justify-content:center;min-width:0}
+.stat .k{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat .v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat .v{font-size:21px;font-weight:700;margin-top:5px;font-variant-numeric:tabular-nums;color:#f1f5f9}
+.stat .v.sm{font-size:14.5px;line-height:1.35;margin-top:7px}
+
+/* Toolbar */
+.toolbar{margin:6px 0 16px;position:relative}
+.toolbar svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:15px;height:15px;color:var(--mut);pointer-events:none}
+input[type=search],input[type=text],input[type=password],textarea{
+  width:100%;font:inherit;font-size:13.5px;color:var(--txt);background:#0c1527;
+  border:1px solid var(--line);border-radius:10px;padding:9px 12px;outline:none;transition:border-color .15s,box-shadow .15s;
+}
+.toolbar input[type=search]{padding-left:38px}
+input:focus,textarea:focus{border-color:#38bdf8;box-shadow:0 0 0 3px rgba(56,189,248,.12)}
+textarea{min-height:92px;resize:vertical;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12.5px}
+
+/* Sections & Grid */
+.sect{
+  font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;
+  color:var(--mut);margin:18px 0 10px;display:flex;align-items:center;gap:10px;
+}
+.sect::after{content:"";flex:1;height:1px;background:var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:14px}
+#gridDed,#gridRemote{grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr))}
+.sys-toggle{display:flex;justify-content:flex-end;padding:6px 12px 9px;border-top:1px dashed rgba(148,163,184,.14)}
+.sys-toggle button{font-size:11px;padding:3px 10px;border-radius:999px;border:1px solid rgba(148,163,184,.22);background:rgba(15,23,42,.35);color:#8fa3c4;cursor:pointer;transition:all .15s}
+.sys-toggle button:hover{color:#dbe7fb;border-color:rgba(96,165,250,.45);background:rgba(30,58,138,.25)}
+tr.sys-row td{opacity:.72}
+.remote-apps{border-top:1px solid rgba(148,163,184,.1)}
+.ports-acc{display:flex;align-items:center;gap:8px;width:100%;padding:8px 14px;border:0;border-top:1px solid rgba(148,163,184,.12);background:rgba(9,16,31,.45);color:#b6c6e3;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;text-align:left;transition:background .15s,color .15s}
+.ports-acc:hover{background:rgba(30,58,138,.22);color:#e6efff}
+.ports-acc .pa-arrow{display:inline-block;width:12px;color:#7dd3fc;font-size:12px}
+.ports-acc .pa-cnt{margin-left:auto;font-size:11px;font-weight:700;padding:1px 8px;border-radius:999px;border:1px solid rgba(96,165,250,.3);background:rgba(30,58,138,.25);color:#bfdbfe}
+.ports-acc[aria-expanded="true"]{color:#e6efff;border-bottom:1px solid rgba(148,163,184,.1)}
+.ports-body.collapsed{display:none}
+.remote-meta{padding:7px 14px 2px;font-size:11.5px;color:var(--mut);display:flex;gap:6px;flex-wrap:wrap}
+.remote-meta .pill-s{padding:1px 8px;border-radius:999px;border:1px solid rgba(148,163,184,.22);background:rgba(15,23,42,.4)}
+.remote-meta .pill-s.bad{color:#fca5a5;border-color:rgba(239,68,68,.4)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;color:var(--mut);font-size:13px}
+
+/* Server Cards */
+.card{
+  background:linear-gradient(180deg,#101a30 0%,#0c1426 100%);
+  border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;
+  box-shadow:0 6px 20px rgba(0,0,0,.22);
+}
+.card.hl{border-color:#263b63}
+.card.off{opacity:.82}
+.ch{padding:13px 15px 11px;background:rgba(17,29,53,.65);border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.ch-top{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.ch-top.has-dev{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px}
+.ch-top.has-dev .ch-title{min-width:0}
+.ch-top.has-dev .ch-badges{justify-self:end}
+.dev-badge{
+  justify-self:center;display:inline-flex;align-items:center;gap:5px;max-width:100%;
+  font-size:11.5px;font-weight:600;padding:2px 9px 2px 7px;border-radius:999px;white-space:nowrap;
+  background:#0a1222;border:1px solid var(--line2,#2b4270);color:#dbe7fb;cursor:help;
+}
+.dev-badge svg{width:15px;height:15px;flex:0 0 auto;display:block}
+.dev-badge.dt-router,.dev-badge.dt-ap{color:#7dd3fc;border-color:rgba(56,189,248,.4)}
+.dev-badge.dt-pc{color:#a5b4fc;border-color:rgba(129,140,248,.4)}
+.dev-badge.dt-phone{color:#86efac;border-color:rgba(74,222,128,.4)}
+.dev-badge.dt-tv{color:#f0abfc;border-color:rgba(232,121,249,.4)}
+.dev-badge.dt-printer{color:#fcd34d;border-color:rgba(251,191,36,.4)}
+.dev-badge.dt-camera{color:#fda4af;border-color:rgba(251,113,133,.4)}
+.dev-badge.dt-iot{color:#5eead4;border-color:rgba(45,212,191,.4)}
+.dev-badge.dt-console{color:#fdba74;border-color:rgba(251,146,60,.4)}
+@media (max-width:520px){.dev-badge .dl{display:none}.dev-badge{padding:3px 6px}}
+.ch-title{display:flex;align-items:center;gap:7px;min-width:0;flex:1}
+.dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto;display:inline-block}
+.dot.on{background:var(--ok);box-shadow:0 0 8px rgba(34,197,94,.75)}
+.dot.off{background:#475569}
+.fin-badge{
+  font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;flex:0 0 auto;
+  background:#172542;border:1px solid #2b4270;color:#93c5fd;font-variant-numeric:tabular-nums;
+}
+.srv-name{
+  font-size:15px;font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;
+  display:inline-flex;align-items:center;width:auto;max-width:100%;flex:0 1 auto;
+  padding:2px 9px;border-radius:6px;background:#172542;border:1px solid #2b4270;
+}
+.ch-badges{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.port-cnt{
+  font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;
+  background:#0a1222;border:1px solid var(--line);color:#cbd5e1;font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+.ch-sub{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 10px;font-size:11.5px;color:var(--mut)}
+.ch-sub-left{display:flex;align-items:center;flex-wrap:wrap;gap:5px;min-width:0}
+.ip-txt{color:#cbd5e1;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11.5px}
+.rb{
+  font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:999px;
+  background:rgba(139,92,246,.12);border:1px solid rgba(167,139,250,.32);color:#c4b5fd;white-space:nowrap;
+}
+
+/* Dedicated Metrics Strip */
+.ch-perf{padding-top:8px;border-top:1px solid rgba(30,45,74,.8)}
+.ch-perf:empty{display:none}
+.perf{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:stretch;width:100%}
+/* Pílula de tráfego de rede ocupa 2 colunas para caber "↓ 12,4 MB/s · ↑ 137 KB/s" inteira e centralizada */
+.perf .m.net{grid-column:span 2;padding:0 8px;gap:5px;overflow:hidden;text-overflow:clip}
+.perf .m.net .dn,.perf .m.net .up{flex:0 0 auto}
+.perf .m{
+  font-size:11px;line-height:1.25;height:22px;padding:0 7px;border-radius:6px;
+  border:1px solid var(--line);background:#091120;color:#d6e2f5;white-space:nowrap;
+  font-variant-numeric:tabular-nums;position:relative;overflow:hidden;
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:0;
+}
+.perf .m.wait{
+  grid-column:1 / -1;white-space:normal;overflow:visible;height:auto;min-height:22px;
+  flex-wrap:wrap;text-align:center;padding:3px 8px;line-height:1.35;
+}
+.perf .m.wait b,.perf .m.wait span{flex:0 1 auto;min-width:0;overflow-wrap:anywhere}
+.perf .tv{font-weight:700;transition:color 0.8s ease}
+.perf .m.tmp.has-mm{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:4px;padding:0 7px}
+.perf .m.tmp .tmin{justify-self:start;font-size:10px;color:#7dd3fc;opacity:.9;font-weight:600;white-space:nowrap}
+.perf .m.tmp .tcur{justify-self:center;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.perf .m.tmp .tmax{justify-self:end;font-size:10px;color:#fb923c;opacity:.95;font-weight:600;white-space:nowrap}
+.perf .m.tmp .tmax.hot{color:#f87171}
+@media (max-width:420px){.perf{grid-template-columns:repeat(2,minmax(0,1fr))}.perf .m.net{grid-column:span 2;font-size:10.5px;padding:0 6px;gap:4px}.perf .m.tmp.has-mm{padding:0 5px;gap:2px}.perf .m.tmp .tmin,.perf .m.tmp .tmax{font-size:9.5px}}
+.perf .m b{color:var(--mut);font-weight:600}
+.perf .m i{position:absolute;left:0;bottom:0;height:2px;background:linear-gradient(90deg,#22c55e,#f59e0b);opacity:.88}
+.perf .m.hot i{background:#ef4444}
+.perf .dn{color:#86efac}.perf .up{color:#7dd3fc}
+.perf .lat .dot{width:6px;height:6px;margin-right:1px}
+.perf .lat.warn .dot{background:var(--warn);box-shadow:0 0 6px var(--warn)}
+.perf .tmp.warm{color:#fcd34d;border-color:#a16207}
+.perf .tmp.hot2{color:#fca5a5;border-color:#b91c1c}
+.perf .hd.bad{color:#fca5a5;border-color:#b91c1c;background:#2a0f14;font-weight:600}
+.perf .hd.good{color:#86efac}
+.perf .tip,.errb.tip{cursor:help}
+.errb{
+  display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;
+  border-radius:999px;background:#dc2626;color:#fff;font-weight:800;font-size:12px;line-height:1;
+  border:1px solid #fecaca;box-shadow:0 0 10px rgba(239,68,68,.75);
+  animation:errpulse 2.2s ease-in-out infinite;
+}
+@keyframes errpulse{0%,100%{box-shadow:0 0 6px rgba(239,68,68,.7)}50%{box-shadow:0 0 14px rgba(239,68,68,1)}}
+
+/* Edit button (hidden when logged out) */
+button.edit{
+  padding:3px 6px;border-radius:6px;background:transparent;border-color:transparent;
+  color:var(--mut);font-size:12px;line-height:1;
+}
+button.edit:hover{color:var(--txt);background:#172542;border-color:var(--line2)}
+button.reboot{
+  font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid #7f1d1d;background:#1f0f14;color:#fca5a5;
+  display:inline-flex;align-items:center;gap:4px;line-height:1.5;cursor:pointer;
+}
+button.reboot:hover{background:#3b1118;color:#fecaca;border-color:#dc2626}
+button.danger{background:linear-gradient(135deg,#dc2626,#991b1b);border-color:transparent;color:#fff;font-weight:600}
+button.danger:hover{filter:brightness(1.1)}
+button.danger:disabled{opacity:.6;cursor:wait}
+.rb-target{margin-top:6px;padding:10px 12px;border-radius:10px;border:1px solid #7f1d1d;background:#1a0d12;font-size:15px;font-weight:700;color:#fecaca;text-align:center}
+.rb-warn{font-size:12.5px;color:#fcd34d;margin-top:4px}
+
+/* Ports table */
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+td{padding:6.5px 10px;border-bottom:1px solid rgba(29,43,71,.65);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:rgba(56,189,248,.04)}
+td.p{width:104px;padding-left:15px;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;color:#93c5fd;font-weight:600}
+td.p a{color:#38bdf8;text-decoration:none}
+td.p a:hover{text-decoration:underline}
+.upg{
+  display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;margin-right:5px;
+  border-radius:50%;font-size:12px;font-weight:800;line-height:1;vertical-align:middle;
+  color:#042f2e;background:linear-gradient(135deg,#34d399,#22d3ee);border:1px solid rgba(167,243,208,.7);
+  box-shadow:0 0 8px rgba(45,212,191,.55);padding:0;cursor:default;
+}
+button.upg{cursor:pointer}
+button.upg:hover{filter:brightness(1.12);box-shadow:0 0 12px rgba(45,212,191,.85)}
+.upg-cnt{
+  display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;
+  color:#042f2e;background:linear-gradient(135deg,#34d399,#22d3ee);border:1px solid rgba(167,243,208,.75);
+  box-shadow:0 0 10px rgba(45,212,191,.45);white-space:nowrap;
+}
+.ch-upgs{
+  display:flex;align-items:center;flex-wrap:wrap;gap:6px;
+  padding:8px 15px;border-bottom:1px solid rgba(45,212,191,.22);
+  background:linear-gradient(90deg,rgba(16,185,129,.12),rgba(34,211,238,.06));
+}
+.ch-upgs-lbl{font-size:11.5px;font-weight:600;color:#99f6e4;margin-right:2px;white-space:nowrap}
+.upg-pill{
+  display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;
+  font-size:11.5px;font-weight:700;line-height:1.25;
+  color:#042f2e;background:linear-gradient(135deg,#34d399,#22d3ee);border:1px solid rgba(167,243,208,.8);
+  box-shadow:0 0 8px rgba(45,212,191,.4);cursor:default;
+}
+button.upg-pill{cursor:pointer}
+button.upg-pill:hover{filter:brightness(1.1);box-shadow:0 0 12px rgba(45,212,191,.85)}
+.up-target{margin-top:6px;padding:10px 12px;border-radius:10px;border:1px solid #0f766e;background:#06201f;font-size:15px;font-weight:700;color:#99f6e4;text-align:center}
+button.upok{background:linear-gradient(135deg,#059669,#0d9488);border-color:transparent;color:#fff;font-weight:600}
+button.upok:disabled{opacity:.6;cursor:wait}
+.rem-rescan{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:600;border:1px solid rgba(56,189,248,.38);background:rgba(14,165,233,.12);color:#7dd3fc;cursor:pointer;line-height:1.25}
+.rem-rescan:hover{background:rgba(14,165,233,.24);border-color:rgba(56,189,248,.65);color:#e0f2fe}
+.rem-rescan:disabled{opacity:.55;cursor:wait}
+.rem-cmd{display:block;padding:7px 15px;font-size:11.5px;border-bottom:1px solid rgba(29,43,71,.7);background:rgba(15,23,42,.55);color:#cbd5e1}
+.rem-cmd .rc-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.rem-cmd .rc-txt{flex:1 1 auto;min-width:0}
+.rem-cmd .rc-right{display:inline-flex;align-items:center;gap:10px;margin-left:auto}
+.rem-cmd .rc-pct{font-weight:700;font-size:12px;font-variant-numeric:tabular-nums;min-width:38px;text-align:right;color:#7dd3fc}
+.rem-cmd .rc-track{margin-top:6px;height:6px;border-radius:999px;background:rgba(148,163,184,.18);overflow:hidden}
+.rem-cmd .rc-fill{position:relative;height:100%;width:0;border-radius:999px;background:#38bdf8;transition:width .35s ease;overflow:hidden}
+.rem-cmd.rc-active .rc-fill::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.45) 50%,rgba(255,255,255,0) 100%);animation:rcShimmer 1.4s linear infinite}
+@keyframes rcShimmer{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+.rem-cmd.st-done .rc-fill,.rem-cmd.st-ok .rc-fill{background:#4ade80}
+.rem-cmd.st-done .rc-pct,.rem-cmd.st-ok .rc-pct{color:#4ade80}
+.rem-cmd.st-error .rc-fill,.rem-cmd.st-expired .rc-fill{background:#f87171}
+.rem-cmd.st-error .rc-pct,.rem-cmd.st-expired .rc-pct{color:#f87171}
+.rem-cmd.st-queued,.rem-cmd.st-dispatched,.rem-cmd.st-running{background:rgba(14,165,233,.1);border-bottom-color:rgba(56,189,248,.28);color:#bae6fd}
+.rem-cmd.st-ok,.rem-cmd.st-done{background:rgba(16,185,129,.1);border-bottom-color:rgba(52,211,153,.28);color:#a7f3d0}
+.rem-cmd.st-error,.rem-cmd.st-expired{background:rgba(239,68,68,.12);border-bottom-color:rgba(248,113,113,.3);color:#fecaca}
+.rem-cmd .rc-ts{font-size:10.5px;opacity:.8;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;white-space:nowrap}
+td.ico{width:26px;padding:6px 2px;text-align:center}
+.pico{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;position:relative;vertical-align:middle}
+.pico svg{width:16px;height:16px;display:block}
+.pico img{position:absolute;inset:0;width:16px;height:16px;border-radius:3px;object-fit:contain;display:none}
+.pico.ok svg{display:none}.pico.ok img{display:block}
+.pill{display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;border-radius:5px;margin-left:6px;vertical-align:1px}
+.pill.tcp{background:rgba(56,189,248,.14);color:#7dd3fc;border:1px solid rgba(56,189,248,.28)}
+.pill.udp{background:rgba(245,158,11,.14);color:#fcd34d;border:1px solid rgba(245,158,11,.3)}
+.pill.both{background:rgba(167,139,250,.14);color:#c4b5fd;border:1px solid rgba(167,139,250,.3)}
+.src{font-size:10.5px;color:var(--mut);margin-left:6px;padding:1px 5px;border-radius:4px;background:rgba(148,163,184,.08)}
+.st-stopped{color:#fca5a5}
+.meta{color:var(--mut);font-size:11.5px;line-height:1.35}
+.empty{padding:14px 15px;color:var(--mut);font-size:12.5px}
+
+/* Free ports details */
+details.free{border-top:1px solid var(--line);background:rgba(9,16,31,.55)}
+details.free summary{
+  list-style:none;cursor:pointer;padding:9px 15px;font-size:11.5px;color:var(--mut);
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+}
+details.free summary::-webkit-details-marker{display:none}
+details.free .cnt{color:#86efac;font-weight:700}
+details.free .nx{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11px;color:#94a3b8}
+details.free .warn{margin:0 15px 8px;padding:6px 9px;border-radius:7px;background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3);color:#fcd34d;font-size:11.5px}
+.freelist{display:flex;flex-wrap:wrap;gap:4px;padding:0 15px 12px}
+.badge{font-size:11px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;padding:2px 6px;border-radius:5px;border:1px solid var(--line);background:#0c172b;color:#86efac}
+.badge.used{background:#11192b;color:#475569;border-color:transparent;text-decoration:line-through}
+
+/* Progress bar */
+.prog{display:none;background:var(--card);border:1px solid var(--line2);border-radius:12px;padding:13px 16px;margin-bottom:14px}
+.prog.show{display:block}
+.prog.err{border-color:#991b1b;background:#1e0f17}
+.prog .ph{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.prog .pt{font-weight:600;font-size:13.5px}
+.prog .pp{font-size:12.5px;color:#7dd3fc;font-weight:700;font-variant-numeric:tabular-nums}
+.prog .pd{color:var(--mut);font-size:12px;margin-top:4px}
+.bar{height:9px;border-radius:999px;background:#091020;border:1px solid var(--line);overflow:hidden;margin-top:9px}
+.bar i{display:block;height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#0ea5e9,#6366f1,#a78bfa,#0ea5e9);background-size:300% 100%;animation:flow 2.2s linear infinite;transition:width .5s ease}
+.bar.indet i{width:35%!important;animation:flow 2.2s linear infinite,slide 1.4s ease-in-out infinite}
+@keyframes flow{to{background-position:300% 0}}
+@keyframes slide{0%{margin-left:-35%}100%{margin-left:100%}}
+.prog .pf{display:flex;justify-content:space-between;color:var(--mut);font-size:11.5px;margin-top:6px;font-variant-numeric:tabular-nums}
+
+/* Dialogs */
+dialog{
+  background:#0e172a;color:var(--txt);border:1px solid var(--line2);border-radius:14px;
+  padding:0;max-width:520px;width:calc(100% - 28px);box-shadow:0 20px 55px rgba(0,0,0,.65);
+}
+dialog::backdrop{background:rgba(3,7,18,.72);backdrop-filter:blur(4px)}
+.dlg{padding:18px 20px;display:flex;flex-direction:column;gap:8px}
+.dlg h3{margin:0 0 4px;font-size:16.5px;display:flex;align-items:center;gap:8px}
+.dlg label{font-size:12px;color:#cbd5e1;font-weight:600;margin-top:6px}
+.dlg .row{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.pwd-wrap{position:relative}
+.pwd-wrap input{padding-right:40px}
+.pwd-eye{
+  position:absolute;right:6px;top:50%;transform:translateY(-50%);
+  padding:4px 6px;border:none;background:transparent;color:var(--mut);
+}
+.pwd-eye:hover{color:var(--txt);background:transparent}
+.login-err{
+  font-size:12.5px;color:#fca5a5;background:#2a0f14;border:1px solid #991b1b;
+  border-radius:8px;padding:8px 10px;display:none;
+}
+.login-err.show{display:block}
+.tk{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:4px;background:#0a1222}
+.tk .r{display:grid;grid-template-columns:1fr 1.6fr auto;gap:6px;align-items:center;margin:5px 0}
+.tk .r .st{font-size:11px;color:var(--mut)}
+.tk .r .st.ok{color:#86efac}
+.tk input[type=password]{min-width:0;padding:6px 8px;font-size:12px}
+.tk button{padding:5px 8px;font-size:11.5px}
+.tg-box{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#0a1222;margin-top:4px;
+}
+
+/* Floating Tooltip & Toast */
+#ftip{
+  position:fixed;z-index:9999;display:none;max-width:360px;background:#091122;
+  border:1px solid #334a73;border-radius:10px;padding:9px 11px;font-size:11.5px;
+  line-height:1.45;color:#e2e8f0;box-shadow:0 10px 28px rgba(0,0,0,.55);pointer-events:none;
+  text-align:left;white-space:normal;
+}
+#ftip .th{font-weight:700;margin-bottom:5px;color:#fca5a5}
+#ftip .th.ok{color:#86efac}
+#ftip .tl{padding:3px 0;border-top:1px solid #1b2842}
+#ftip .tl.bad{color:#fca5a5;font-weight:600}
+#toast{
+  position:fixed;bottom:18px;right:18px;z-index:9998;background:#13203a;color:#f1f5f9;
+  border:1px solid #334f82;border-radius:10px;padding:10px 14px;font-size:13px;
+  box-shadow:0 10px 28px rgba(0,0,0,.5);opacity:0;transform:translateY(8px);
+  pointer-events:none;transition:opacity .2s,transform .2s;
+}
+#toast.show{opacity:1;transform:translateY(0)}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid #fff5;border-top-color:#fff;border-radius:50%;animation:s .8s linear infinite;vertical-align:-2px;margin-right:4px}
+@keyframes s{to{transform:rotate(360deg)}}
+footer{color:var(--mut);font-size:12px;text-align:center;padding:20px 0 24px}
+
+@media (max-width:960px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:600px){
+  .stats{grid-template-columns:1fr}
+  .grid{grid-template-columns:1fr}
+  h1{font-size:17px}
+  .vsep{display:none}
+}
+
+/* ===== Seletor central de abas (Monitor NAS | Storj) — somente logado ===== */
+header .top{position:relative}
+.view-switch{
+  position:static;
+  display:inline-flex;gap:3px;padding:4px;border-radius:999px;
+  background:linear-gradient(180deg,rgba(17,29,53,.95),rgba(10,17,32,.95));
+  border:1px solid var(--line2);box-shadow:0 6px 22px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.04);
+}
+.view-switch button{
+  display:inline-flex;align-items:center;gap:7px;border:0;background:transparent;color:var(--mut);
+  font:inherit;font-size:12.5px;font-weight:600;padding:6px 15px;border-radius:999px;cursor:pointer;
+  transition:color .18s,background .18s,box-shadow .18s;white-space:nowrap;
+}
+.view-switch button svg{width:15px;height:15px;flex:0 0 auto}
+.view-switch button:hover{color:var(--txt);background:rgba(255,255,255,.04)}
+.view-switch button.on{
+  color:#fff;background:linear-gradient(135deg,#0ea5e9,#6366f1);
+  box-shadow:0 4px 14px rgba(56,189,248,.32);
+}
+.view-switch button.on.st{background:linear-gradient(135deg,#2684ff,#7c3aed);box-shadow:0 4px 16px rgba(99,102,241,.4)}
+.lang-switch select{font:inherit;font-size:12px;background:#13203a;color:var(--txt);border:1px solid var(--line2);border-radius:8px;padding:6px 8px}
+.plugin-more{position:relative}
+.plugin-drop{position:absolute;top:110%;right:0;min-width:160px;background:#0e1729;border:1px solid var(--line2);border-radius:10px;padding:6px;z-index:30;display:flex;flex-direction:column;gap:4px}
+.plugin-drop.hidden{display:none}
+.plugin-drop button{justify-content:flex-start}
+@media (max-width:1180px){
+  .view-switch{position:static;transform:none;order:3;margin:2px auto 0}
+}
+
+/* estilos de plugins são injetados em tempo de execução */
+/* Paletas sequenciais fixas e leves */
+.nas-style-0 { background-color: #111a2e; border-top: 4px solid #38bdf8; } .title-0 { color: #38bdf8; } .fill-0 { background: #38bdf8; }
+.nas-style-1 { background-color: #17112e; border-top: 4px solid #a855f7; } .title-1 { color: #a855f7; } .fill-1 { background: #a855f7; }
+.nas-style-2 { background-color: #0d1f1a; border-top: 4px solid #4ade80; } .title-2 { color: #4ade80; } .fill-2 { background: #4ade80; }
+.nas-style-3 { background-color: #241a11; border-top: 4px solid #f59e0b; } .title-3 { color: #f59e0b; } .fill-3 { background: #f59e0b; }
+.nas-style-4 { background-color: #241111; border-top: 4px solid #ef4444; } .title-4 { color: #ef4444; } .fill-4 { background: #ef4444; }
+.nas-style-5 { background-color: #24111f; border-top: 4px solid #ec4899; } .title-5 { color: #ec4899; } .fill-5 { background: #ec4899; }
+.nas-style-6 { background-color: #0d2022; border-top: 4px solid #14b8a6; } .title-6 { color: #14b8a6; } .fill-6 { background: #14b8a6; }
+.nas-style-7 { background-color: #12142b; border-top: 4px solid #6366f1; } .title-7 { color: #6366f1; } .fill-7 { background: #6366f1; }
+.nas-style-8 { background-color: #18210f; border-top: 4px solid #a3e635; } .title-8 { color: #a3e635; } .fill-8 { background: #a3e635; }
+.nas-style-9 { background-color: #26150e; border-top: 4px solid #fb923c; } .title-9 { color: #fb923c; } .fill-9 { background: #fb923c; }
+/* Colunas "Nós por NAS" da aba Contas Storj: garante que o visual atual não cubra as paletas acima */
+#storjView .sj-nas.nas-style-0{background-color:#111a2e;background-image:none;border-top:4px solid #38bdf8}
+#storjView .sj-nas.nas-style-1{background-color:#17112e;background-image:none;border-top:4px solid #a855f7}
+#storjView .sj-nas.nas-style-2{background-color:#0d1f1a;background-image:none;border-top:4px solid #4ade80}
+#storjView .sj-nas.nas-style-3{background-color:#241a11;background-image:none;border-top:4px solid #f59e0b}
+#storjView .sj-nas.nas-style-4{background-color:#241111;background-image:none;border-top:4px solid #ef4444}
+#storjView .sj-nas.nas-style-5{background-color:#24111f;background-image:none;border-top:4px solid #ec4899}
+#storjView .sj-nas.nas-style-6{background-color:#0d2022;background-image:none;border-top:4px solid #14b8a6}
+#storjView .sj-nas.nas-style-7{background-color:#12142b;background-image:none;border-top:4px solid #6366f1}
+#storjView .sj-nas.nas-style-8{background-color:#18210f;background-image:none;border-top:4px solid #a3e635}
+#storjView .sj-nas.nas-style-9{background-color:#26150e;background-image:none;border-top:4px solid #fb923c}
+#storjView .sj-nas[class*="nas-style-"]::before{display:none}
+#storjView .sj-nas .sj-nas-t .nm.title-0,#storjView .sj-nas .sj-nas-b b.title-0{color:#38bdf8}
+#storjView .sj-nas .sj-nas-t .nm.title-1,#storjView .sj-nas .sj-nas-b b.title-1{color:#a855f7}
+#storjView .sj-nas .sj-nas-t .nm.title-2,#storjView .sj-nas .sj-nas-b b.title-2{color:#4ade80}
+#storjView .sj-nas .sj-nas-t .nm.title-3,#storjView .sj-nas .sj-nas-b b.title-3{color:#f59e0b}
+#storjView .sj-nas .sj-nas-t .nm.title-4,#storjView .sj-nas .sj-nas-b b.title-4{color:#ef4444}
+#storjView .sj-nas .sj-nas-t .nm.title-5,#storjView .sj-nas .sj-nas-b b.title-5{color:#ec4899}
+#storjView .sj-nas .sj-nas-t .nm.title-6,#storjView .sj-nas .sj-nas-b b.title-6{color:#14b8a6}
+#storjView .sj-nas .sj-nas-t .nm.title-7,#storjView .sj-nas .sj-nas-b b.title-7{color:#6366f1}
+#storjView .sj-nas .sj-nas-t .nm.title-8,#storjView .sj-nas .sj-nas-b b.title-8{color:#a3e635}
+#storjView .sj-nas .sj-nas-t .nm.title-9,#storjView .sj-nas .sj-nas-b b.title-9{color:#fb923c}
+#storjView .sj-bar i.fill-0{background:#38bdf8}
+#storjView .sj-bar i.fill-1{background:#a855f7}
+#storjView .sj-bar i.fill-2{background:#4ade80}
+#storjView .sj-bar i.fill-3{background:#f59e0b}
+#storjView .sj-bar i.fill-4{background:#ef4444}
+#storjView .sj-bar i.fill-5{background:#ec4899}
+#storjView .sj-bar i.fill-6{background:#14b8a6}
+#storjView .sj-bar i.fill-7{background:#6366f1}
+#storjView .sj-bar i.fill-8{background:#a3e635}
+#storjView .sj-bar i.fill-9{background:#fb923c}
+/* BSL-42: cards de NAS da aba Servers e Rede com os mesmos 10 esquemas (Storj + Monitor) */
+#monitorView .card.nas-col,#gridDed .card.nas-col,#gridRemote .card.nas-col{background-color:var(--nbg);background-image:none;border-top:4px solid var(--nc);border-color:color-mix(in srgb,var(--nc) 28%,var(--line))}
+#gridDed .card.nas-col .ch,#gridRemote .card.nas-col .ch{background:linear-gradient(180deg,color-mix(in srgb,var(--nc) 11%,transparent),transparent)}
+#gridDed .card.nas-col .srv-name,#gridRemote .card.nas-col .srv-name{color:var(--nc);border-color:color-mix(in srgb,var(--nc) 42%,transparent);background:color-mix(in srgb,var(--nc) 12%,#0a1222)}
+#gridDed .card.nas-col .perf .m,#gridRemote .card.nas-col .perf .m{border-color:color-mix(in srgb,var(--nc) 22%,var(--line))}
+/* BSL-43: versão do sistema Monitor e dos agentes (cards de NAS) */
+.ver-pill{
+  font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;letter-spacing:.03em;white-space:nowrap;
+  background:rgba(56,189,248,.10);border:1px solid rgba(56,189,248,.35);color:#7dd3fc;font-variant-numeric:tabular-nums;
+}
+.ver-badge{
+  display:inline-flex;align-items:center;flex:0 0 auto;font-size:10px;font-weight:700;line-height:1.3;padding:1px 7px;border-radius:999px;
+  letter-spacing:.03em;white-space:nowrap;font-variant-numeric:tabular-nums;cursor:default;
+  background:rgba(148,163,184,.08);border:1px solid rgba(148,163,184,.28);color:#94a3b8;
+}
+.ver-badge.old{background:rgba(245,158,11,.14);border-color:rgba(251,191,36,.55);color:#fcd34d}
+.ver-slot{display:inline-flex;align-items:center;flex:0 0 auto}
+.ver-slot:empty{display:none}
+/* v1.0.1: atualizar todos os apps (botão) x somente um app (chip) */
+.up-list{list-style:none;margin:6px 0 4px;padding:6px 10px;border:1px solid rgba(251,191,36,.35);border-radius:10px;background:rgba(245,158,11,.08);max-height:180px;overflow:auto}
+.up-list li{font-size:12.5px;color:#fde68a;padding:2px 0}
+.up-list li::before{content:"↑ ";font-weight:700}
+button.upg-cnt{font:inherit;font-size:11px;font-weight:700;cursor:pointer}
+button.upg-cnt:hover{filter:brightness(1.15)}
+/* v1.0.2: modal de upgrade com checkboxes */
+.up-listhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 2px 4px;font-size:11.5px;color:#94a3b8}
+.up-toggle{font:inherit;font-size:11px;font-weight:600;padding:2px 9px;border-radius:999px;border:1px solid rgba(148,163,184,.3);background:rgba(148,163,184,.08);color:#cbd5e1;cursor:pointer}
+.up-toggle:hover{border-color:rgba(251,191,36,.6);color:#fde68a}
+ul.up-list.chk{padding:4px;display:flex;flex-direction:column;gap:3px}
+ul.up-list.chk li{padding:0}
+ul.up-list.chk li::before{content:none}
+.up-opt{display:flex;align-items:center;gap:9px;padding:6px 9px;border-radius:8px;cursor:pointer;color:#e2e8f0;font-size:13px}
+.up-opt:hover{background:rgba(251,191,36,.10)}
+.up-opt input{width:16px;height:16px;accent-color:#f59e0b;cursor:pointer;margin:0;flex:0 0 auto}
+.up-opt .up-nm{font-weight:700;color:#fde68a}
+.up-opt .up-ver{margin-left:auto;font-size:11px;color:#94a3b8;white-space:nowrap}
+.up-opt .up-tag{font-size:10px;padding:0 6px;border-radius:999px;border:1px solid rgba(148,163,184,.3);color:#94a3b8}
+.upok:disabled,#upOk:disabled{opacity:.5;cursor:not-allowed}
+</style>
+</head>
+<body>
+<canvas id="circuit-bg" aria-hidden="true"></canvas>
+<header>
+  <div class="wrap top">
+    <div class="brand">
+      <div class="logo">📡</div>
+      <div class="brand-txt">
+        <div class="title-row">
+          <h1>Monitor NAS</h1>
+          <span class="ver-pill" id="monVer" title="Versão do sistema Monitor NAS">v1.0.0</span>
+          <span class="ro-pill" id="roPill" data-i18n="nav.readonly">Somente leitura</span>
+        </div>
+        <div class="sub" id="sub">Carregando…</div>
+      </div>
+    </div>
+<div class="top-center"><div class="view-switch hidden" id="viewSwitch" role="tablist" aria-label="Alternar painel">
+  <button type="button" role="tab" data-view="monitor" class="on" aria-selected="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M6 6.5h.01M6 17.5h.01"/></svg>
+    <span data-i18n="nav.servers">Servers e Rede</span>
+  </button>
+  <span id="pluginTabs"></span>
+  <div class="plugin-more hidden" id="pluginMore">
+    <button type="button" id="btnPluginsMenu" aria-haspopup="true">Plugins</button>
+    <div class="plugin-drop hidden" id="pluginDrop"></div>
+  </div>
+</div></div>
+    <div class="actions">
+      <button id="btnPdf" class="hidden" title="Gera um relatório PDF com o diagnóstico de todos os NAS">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8M8 17h5"/></svg>
+        <span data-i18n="nav.pdf">Diagnóstico PDF</span>
+        <span class="pdf-age" id="pdfAge"></span>
+      </button>
+      <button id="btnCfg" class="hidden">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span data-i18n="nav.settings">Configurações</span>
+      </button>
+      <button class="primary hidden" id="btnScan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.07 4.93A10 10 0 1 0 22 12"/><path d="M15.54 8.46a5 5 0 1 0 1.46 3.54"/><circle cx="12" cy="12" r="1" fill="currentColor"/><path d="M12 12 19 5"/></svg><span class="scan-lbl" data-i18n="nav.scan">Escanear agora</span></button>
+      <span class="vsep hidden" id="authSep"></span>
+      <span class="user-group hidden" id="userGroup"><span class="user-pill" id="userPill"><span class="udot"></span><span id="userName"></span></span><button class="ghost" id="btnLogout" title="Encerrar sessão" data-i18n="nav.logout" data-i18n-title="nav.logoutTitle">Sair</button></span>
+      <label class="lang-switch" title="Idioma">
+        <select id="langSelect" aria-label="Idioma">
+          <option value="pt-BR">PT</option>
+          <option value="en">EN</option>
+          <option value="es">ES</option>
+        </select>
+      </label>
+      <button class="primary" id="btnLogin">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <span data-i18n="nav.login">Entrar</span>
+      </button>
+    </div></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="prog show" id="prog">
+    <div class="ph"><div class="pt" id="pgTitle"><span class="spin"></span>Carregando dados do monitor…</div><div class="pp" id="pgPct"></div></div>
+    <div class="pd" id="pgDetail">Conectando ao servidor do Monitor NAS…</div>
+    <div class="bar indet" id="pgBarWrap"><i id="pgBar"></i></div>
+    <div class="pf"><span id="pgSteps"></span><span id="pgTime"></span></div>
+  </div>
+
+  <div class="stats">
+    <div class="stat s-hosts"><div class="k" data-i18n="stats.hosts">Dispositivos ativos</div><div class="v" id="sHosts">–</div></div>
+    <div class="stat s-ports"><div class="k" data-i18n="stats.ports">Portas abertas</div><div class="v" id="sPorts">–</div></div>
+    <div class="stat s-last"><div class="k" data-i18n="stats.last">Última verificação</div><div class="v sm" id="sLast">–</div></div>
+    <div class="stat s-next"><div class="k">Próxima verificação (1 h)</div><div class="v sm" id="sNext">–</div></div>
+  </div>
+
+  <div class="toolbar">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+    <input type="search" id="q" placeholder="Buscar por IP, porta, protocolo ou serviço…" data-i18n-placeholder="search.placeholder">
+  </div>
+
+  <div class="sect" id="sectDed"><span>Servidores com faixa dedicada</span><button type="button" class="inact-toggle hidden" id="inactToggle" aria-expanded="false"></button></div>
+  <div class="grid" id="gridDed"></div>
+  <div class="sect hidden" id="sectRemote"><span>NAS remotos (fora da rede)</span></div>
+  <div class="grid hidden" id="gridRemote"></div>
+  <div class="sect" id="sectOther">Outros dispositivos da rede</div>
+  <div class="grid" id="grid"></div>
+  <footer id="foot"></footer>
+</main>
+
+<div id="pluginMount"></div>
+
+<dialog id="dlgLogin">
+  <form class="dlg" id="loginForm" autocomplete="on">
+    <h3>
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      <span data-i18n="login.title">Acesso administrativo</span>
+    </h3>
+    <div class="meta">Entre para liberar escaneamento manual, configurações, edições e relatório de diagnóstico.</div>
+    <div class="login-err" id="loginErr"></div>
+    <label for="inUser" data-i18n="login.user">Usuário</label>
+    <input type="text" id="inUser" name="username" autocomplete="username" maxlength="40" required>
+    <label for="inPass" data-i18n="login.pass">Senha</label>
+    <div class="pwd-wrap">
+      <input type="password" id="inPass" name="password" autocomplete="current-password" maxlength="128" required>
+      <button type="button" class="pwd-eye" id="btnEye" title="Mostrar/ocultar senha" aria-label="Mostrar ou ocultar senha">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
+    </div>
+    <div class="row">
+      <button type="button" id="loginCancel" data-i18n="common.cancel">Cancelar</button>
+      <button type="submit" class="primary" id="loginSubmit" data-i18n="nav.login">Entrar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgReboot"><div class="dlg">
+  <h3 data-i18n="reboot.title">🔄 Reiniciar NAS</h3>
+  <div class="rb-target" id="rbTarget"></div>
+  <div class="rb-warn">⚠ Todos os serviços deste NAS ficarão offline durante o reinício.</div>
+  <div class="meta">O comando é enviado pela API do TrueNAS deste servidor. Confirme apenas se tiver certeza.</div>
+  <div class="login-err" id="rbErr"></div>
+  <div class="row"><button type="button" id="rbCancel" data-i18n="common.cancel">Cancelar</button><button type="button" class="danger" id="rbOk" data-i18n="reboot.confirm">Confirmar reinício</button></div>
+</div></dialog>
+
+<dialog id="dlgRebootInfo"><div class="dlg">
+  <h3 id="rbiTitle">Aviso</h3>
+  <div class="meta" id="rbiText" style="font-size:13px;color:#cbd5e1"></div>
+  <div class="row"><button type="button" class="primary" id="rbiOk">Entendi</button></div>
+</div></dialog>
+
+<dialog id="dlgUpgrade"><div class="dlg">
+  <h3 id="upTitle">⬆️ Atualizar app do TrueNAS</h3>
+  <div class="up-target" id="upTarget"></div>
+  <div class="up-listhead" id="upListHead" style="display:none"><span id="upCount"></span><button type="button" class="up-toggle" id="upToggleAll">Desmarcar todos</button></div>
+  <ul class="up-list" id="upList" style="display:none"></ul>
+  <div class="meta" id="upInfo" style="font-size:12.5px"></div>
+  <div class="meta">O upgrade é iniciado pelo TrueNAS deste servidor. O app pode ficar indisponível por alguns instantes.</div>
+  <div class="login-err" id="upErr"></div>
+  <div class="row"><button type="button" id="upCancel" data-i18n="common.cancel">Cancelar</button><button type="button" class="upok" id="upOk" data-i18n="upgrade.confirm">Confirmar upgrade</button></div>
+</div></dialog>
+
+<dialog id="dlgAlias"><form method="dialog" class="dlg">
+  <h3 id="alTitle">Editar nome</h3>
+  <label id="alLabel">Nome</label>
+  <input type="text" id="alInput" maxlength="80" placeholder="Deixe vazio para usar o nome automático">
+  <div class="row"><button value="cancel">Cancelar</button><button class="primary" value="ok" id="alOk">Salvar</button></div>
+</form></dialog>
+
+<dialog id="dlgCfg"><form method="dialog" class="dlg">
+  <h3 data-i18n="nav.settings">Configurações</h3>
+  <label>Faixas de portas por servidor (uma por linha: IP início-fim)</label>
+  <textarea id="cfgRanges" spellcheck="false" placeholder="10.0.0.10 9100-9199"></textarea>
+  <div class="meta">Remova uma linha para tirar a faixa daquele IP. As faixas valem para TCP e UDP.</div>
+  <label>Sub-redes extras (separadas por vírgula). Vazio = sub-rede /24 do IP local</label>
+  <input type="text" id="cfgSub" placeholder="10.0.0.0/24, 10.0.1.0/24">
+  <label>Portas extras para verificar (separadas por vírgula)</label>
+  <input type="text" id="cfgPorts" placeholder="ex.: 1234, 4567">
+  <div class="meta" id="cfgEff" style="margin-top:4px"></div>
+  <label style="margin-top:10px">Métricas remotas e saúde ZFS (TrueNAS API Key opcional)</label>
+  <div class="meta">Com uma API Key somente leitura, o monitor mescla CPU/RAM do agente infos com os erros por HD (R/W/C) e alertas ZFS da API do TrueNAS. A chave fica só no servidor e nunca é exibida. Aparecem apenas os servidores online agora (e os que já têm chave salva). Se a API Key tiver permissão de sistema/reboot, ela também libera o botão <b>↻ Reiniciar</b> nos cartões dos NAS para usuários logados.</div>
+  <div class="tk" id="tkList"></div>
+  <label style="margin-top:10px">Alertas automáticos no Telegram</label>
+  <div class="tg-box">
+    <div class="meta" id="tgStatus">Verificando…</div>
+    <button type="button" id="btnTgTest">Testar Telegram</button>
+  </div>
+  <label style="margin-top:10px">Agentes remotos (NAS externos)</label>
+  <div class="ra-box" id="raBox">
+    <div class="meta">NAS fora da rede local enviam as métricas do agente <b>infos</b> para esta URL usando o token abaixo. O token é secreto: nunca compartilhe publicamente.</div>
+    <div class="ra-row"><span class="ra-lbl">URL de envio</span><input type="text" id="raUrl" readonly value=""><button type="button" id="raUrlCopy">Copiar</button></div>
+    <div class="ra-row"><span class="ra-lbl">AGENT_TOKEN</span><input type="password" id="raToken" readonly value="" autocomplete="off"><button type="button" id="raTokShow">Mostrar</button><button type="button" id="raTokCopy">Copiar token</button><button type="button" class="warn" id="raTokRotate">Gerar novo token</button></div>
+    <div class="ra-list" id="raList"></div>
+  </div>
+  <div class="row"><button value="cancel">Cancelar</button><button class="primary" value="ok">Salvar</button></div>
+</form></dialog>
+
+<div id="ftip" role="tooltip"></div>
+<div id="toast"></div>
+
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var S = null, M = null, skew = 0, editCtx = null, openFree = {};
+  var AUTH = {authenticated: false, username: null, csrf_token: null};
+  var tkDirty = {};
+
+  // Tabela única de 10 esquemas de cores dos cards de NAS (Servers e Rede + plugins)
+  // 0 azul · 1 roxo · 2 verde · 3 âmbar · 4 vermelho · 5 rosa/magenta
+  // 6 turquesa/teal · 7 índigo · 8 lima · 9 laranja
+  var NAS_COLOR_SCHEMES = [
+    {bg: "#111a2e", accent: "#38bdf8"},
+    {bg: "#17112e", accent: "#a855f7"},
+    {bg: "#0d1f1a", accent: "#4ade80"},
+    {bg: "#241a11", accent: "#f59e0b"},
+    {bg: "#241111", accent: "#ef4444"},
+    {bg: "#24111f", accent: "#ec4899"},
+    {bg: "#0d2022", accent: "#14b8a6"},
+    {bg: "#12142b", accent: "#6366f1"},
+    {bg: "#18210f", accent: "#a3e635"},
+    {bg: "#26150e", accent: "#fb923c"}
+  ];
+  function nasColorKey(name, ip){
+    var k = String(name == null ? "" : name).toUpperCase().replace(/[^A-Z0-9]/g, "");
+    var m = /^NAS0*(\d+)$/.exec(k);
+    if(m) return "NAS" + parseInt(m[1], 10);
+    return k || String(ip || "");
+  }
+  function nasColorIndex(name, ip){
+    var k = nasColorKey(name, ip);
+    var m = /^NAS(\d+)$/.exec(k);
+    if(m) return (parseInt(m[1], 10) - 1) % NAS_COLOR_SCHEMES.length;
+    var h = 0;
+    for(var j = 0; j < k.length; j++) h = (h * 31 + k.charCodeAt(j)) >>> 0;
+    return h % NAS_COLOR_SCHEMES.length;
+  }
+  function nasColorAttr(name, ip){
+    var i = nasColorIndex(name, ip), sc = NAS_COLOR_SCHEMES[i];
+    return {i: i, cls: " nas-col nas-style-" + i, style: ' style="--nc:' + sc.accent + ';--nbg:' + sc.bg + '"'};
+  }
+
+
+  // ===== i18n + plugins =====
+  var I18N = {lang: "pt-BR", strings: {}};
+  function t(key, fallback){
+    var cur = I18N.strings, parts = String(key || "").split(".");
+    for(var i = 0; i < parts.length; i++){
+      if(!cur || typeof cur !== "object" || !(parts[i] in cur)) return fallback != null ? fallback : key;
+      cur = cur[parts[i]];
+    }
+    return (typeof cur === "string") ? cur : (fallback != null ? fallback : key);
+  }
+  function applyI18n(){
+    document.documentElement.lang = I18N.lang;
+    Array.prototype.forEach.call(document.querySelectorAll("[data-i18n]"), function(el){
+      var k = el.getAttribute("data-i18n");
+      var v = t(k, null);
+      if(v && v !== k) el.textContent = v;
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-i18n-placeholder]"), function(el){
+      var k = el.getAttribute("data-i18n-placeholder");
+      var v = t(k, null);
+      if(v && v !== k) el.setAttribute("placeholder", v);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-i18n-title]"), function(el){
+      var k = el.getAttribute("data-i18n-title");
+      var v = t(k, null);
+      if(v && v !== k) el.setAttribute("title", v);
+    });
+  }
+  function loadI18n(lang){
+    var q = lang ? ("?lang=" + encodeURIComponent(lang)) : "";
+    return api("/api/i18n" + q).then(function(j){
+      if(j && j.strings){ I18N.lang = j.lang || lang || "pt-BR"; I18N.strings = j.strings; applyI18n(); }
+    }).catch(function(){});
+  }
+  function detectLang(){
+    try{
+      var saved = localStorage.getItem("monitor_nas_lang");
+      if(saved) return saved;
+    }catch(e){}
+    var nav = (navigator.language || navigator.userLanguage || "pt-BR").toLowerCase();
+    if(nav.indexOf("pt") === 0) return "pt-BR";
+    if(nav.indexOf("es") === 0) return "es";
+    if(nav.indexOf("en") === 0) return "en";
+    return "pt-BR";
+  }
+  var PLUGINS = {list: [], active: "monitor"};
+  function pluginMountHtml(id, html){
+    var mount = $("pluginMount");
+    if(!mount) return;
+    var old = document.getElementById("pluginView-" + id);
+    if(old) old.remove();
+    var wrap = document.createElement("div");
+    wrap.id = "pluginView-" + id;
+    wrap.className = "hidden";
+    wrap.innerHTML = html || "";
+    mount.appendChild(wrap);
+  }
+  function setPluginView(id){
+    PLUGINS.active = id || "monitor";
+    var mon = document.querySelector("main.wrap:not([id^='pluginView'])");
+    if(mon) mon.classList.toggle("hidden", PLUGINS.active !== "monitor");
+    Array.prototype.forEach.call(document.querySelectorAll("[id^='pluginView-']"), function(el){
+      var on = el.id === ("pluginView-" + PLUGINS.active);
+      el.classList.toggle("hidden", !on);
+      Array.prototype.forEach.call(el.querySelectorAll("main, .wrap"), function(inner){
+        inner.classList.toggle("hidden", !on);
+      });
+    });
+    var sw = $("viewSwitch");
+    if(sw){
+      Array.prototype.forEach.call(sw.querySelectorAll("button[data-view]"), function(b){
+        var on = b.getAttribute("data-view") === PLUGINS.active;
+        b.classList.toggle("on", on);
+        b.setAttribute("aria-selected", on ? "true" : "false");
+      });
+    }
+    document.title = PLUGINS.active === "monitor" ? "Monitor NAS" : (PLUGINS.active + " · Monitor NAS");
+    if(PLUGINS.active !== "monitor" && window.MonitorNASPlugins && window.MonitorNASPlugins[PLUGINS.active] && window.MonitorNASPlugins[PLUGINS.active].show){
+      window.MonitorNASPlugins[PLUGINS.active].show();
+    }
+  }
+  function renderPluginTabs(info){
+    var tabs = $("pluginTabs"), more = $("pluginMore"), drop = $("pluginDrop");
+    if(!tabs) return;
+    tabs.innerHTML = "";
+    if(drop) drop.innerHTML = "";
+    (info.tabs || []).forEach(function(p){
+      var b = document.createElement("button");
+      b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("data-view", p.id);
+      b.innerHTML = (p.icon || "") + "<span>" + esc(p.title || p.id) + "</span>";
+      tabs.appendChild(b);
+    });
+    var overflow = info.overflow || [];
+    if(more) more.classList.toggle("hidden", !overflow.length);
+    overflow.forEach(function(p){
+      if(!drop) return;
+      var b = document.createElement("button");
+      b.type = "button"; b.setAttribute("data-view", p.id);
+      b.textContent = p.title || p.id;
+      drop.appendChild(b);
+    });
+    var sw = $("viewSwitch");
+    if(sw) sw.classList.toggle("hidden", !AUTH.authenticated);
+  }
+  function loadPlugins(){
+    if(!AUTH.authenticated){ renderPluginTabs({tabs: [], overflow: []}); return; }
+    api("/api/plugins").then(function(info){
+      if(!info || !info.ok) return;
+      PLUGINS.list = info.plugins || [];
+      renderPluginTabs(info);
+      (info.plugins || []).forEach(function(p){
+        api("/plugins/" + encodeURIComponent(p.id) + "/frontend").then(function(fe){
+          if(!fe || !fe.frontend) return;
+          if(fe.frontend.css){
+            var st = document.getElementById("plugin-css-" + p.id);
+            if(!st){ st = document.createElement("style"); st.id = "plugin-css-" + p.id; document.head.appendChild(st); }
+            st.textContent = fe.frontend.css;
+          }
+          pluginMountHtml(p.id, fe.frontend.html || "");
+          if(fe.frontend.js){
+            try{ (0, eval)(fe.frontend.js); }catch(e){ console.warn("plugin js", p.id, e); }
+          }
+        });
+      });
+    }).catch(function(){});
+  }
+
+  function esc(s){
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+  var toastTm = null;
+  function toast(msg){
+    var el = $("toast"); if(!el) return;
+    el.textContent = msg; el.classList.add("show");
+    clearTimeout(toastTm);
+    toastTm = setTimeout(function(){ el.classList.remove("show"); }, 3400);
+  }
+  function fmtDur(sec){
+    sec = Math.max(0, Math.floor(sec || 0));
+    var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    if(h > 0) return h + "h " + (m < 10 ? "0" : "") + m + "m";
+    return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
+  }
+  function api(url, body, timeoutMs){
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var to = setTimeout(function(){ if(ctrl) ctrl.abort(); }, timeoutMs || 12000);
+    var opts = {credentials: "same-origin", headers: {}};
+    if(ctrl) opts.signal = ctrl.signal;
+    if(body !== null && body !== undefined){
+      opts.method = "POST";
+      opts.headers["Content-Type"] = "application/json";
+      if(AUTH.csrf_token) opts.headers["X-CSRF-Token"] = AUTH.csrf_token;
+      opts.body = JSON.stringify(body);
+    }
+    return fetch(url, opts).then(function(r){
+      return r.json().catch(function(){ return {ok: false, error: "HTTP " + r.status}; }).then(function(j){
+        j._status = r.status;
+        if(r.status === 401 && url.indexOf("/api/auth/") !== 0 && AUTH.authenticated){
+          setAuth({authenticated: false});
+          toast("Sessão expirada. Faça login novamente.");
+        }
+        return j;
+      });
+    }).finally(function(){ clearTimeout(to); });
+  }
+
+  function setAuth(a){
+    setTimeout(function(){ loadPlugins(); }, 0);
+    AUTH = {
+      authenticated: !!(a && a.authenticated),
+      username: (a && a.username) || null,
+      csrf_token: (a && a.csrf_token) || null
+    };
+    var on = AUTH.authenticated;
+    $("btnLogin").classList.toggle("hidden", on);
+    $("roPill").classList.toggle("hidden", on);
+    $("btnCfg").classList.toggle("hidden", !on);
+    $("btnScan").classList.toggle("hidden", !on);
+    $("authSep").classList.toggle("hidden", !on);
+    $("userGroup").classList.toggle("hidden", !on);
+    $("userPill").classList.toggle("hidden", !on);
+    $("btnLogout").classList.toggle("hidden", !on);
+    $("userName").textContent = AUTH.username || "";
+    updateDiagButton();
+    if(S) render();
+    if(typeof sjAuthChanged === "function") sjAuthChanged();
+  }
+
+  function loadAuth(){
+    return api("/api/auth/me", null, 8000).then(function(j){
+      setAuth(j);
+    }).catch(function(){ setAuth({authenticated: false}); });
+  }
+
+  function diagRemainingSec(){
+    if(!S || S.scanning || !S.last_scan_epoch) return 0;
+    var win = S.diag_fresh_window_sec || 900;
+    var now = Date.now() / 1000 + skew;
+    return Math.max(0, Math.floor(win - (now - S.last_scan_epoch)));
+  }
+
+  function updateDiagButton(){
+    var b = $("btnPdf");
+    if(!b) return;
+    var rem = diagRemainingSec();
+    var show = AUTH.authenticated && rem > 0;
+    b.classList.toggle("hidden", !show);
+    if(show){
+      var mins = Math.max(1, Math.ceil(rem / 60));
+      $("pdfAge").textContent = mins + "m";
+      b.title = "Diagnóstico disponível por mais " + mins + " min (baseado no último scan)";
+    }
+  }
+
+  function showLoadError(msg){
+    var pb = $("prog");
+    pb.classList.add("show", "err");
+    $("pgTitle").textContent = "Falha ao atualizar o monitor";
+    $("pgDetail").textContent = msg;
+    $("pgBarWrap").classList.remove("indet");
+    $("pgBar").style.width = "100%";
+  }
+
+  function renderProgress(){
+    var pb = $("prog");
+    if(!S || !S.progress){ pb.classList.remove("show"); return; }
+    var pr = S.progress;
+    if(S.scanning || pr.running){
+      pb.classList.remove("err"); pb.classList.add("show");
+      $("pgTitle").innerHTML = '<span class="spin"></span>' + esc(pr.phase || "Verificando a rede…");
+      $("pgDetail").textContent = pr.detail || "";
+      var pct = pr.total > 0 ? Math.min(100, Math.round(pr.done * 100 / pr.total)) : 0;
+      $("pgBarWrap").classList.toggle("indet", !(pr.total > 0));
+      $("pgBar").style.width = pct + "%";
+      $("pgPct").textContent = pr.total > 0 ? pct + "%" : "";
+      $("pgSteps").textContent = pr.total > 0 ? (pr.done + " / " + pr.total) : "";
+      $("pgTime").textContent = pr.elapsed_sec != null ? fmtDur(pr.elapsed_sec) : "";
+    } else {
+      pb.classList.remove("show", "err");
+    }
+  }
+
+  function tickProgress(){
+    if(!S || !S.scanning) return;
+    api("/api/progress", null, 5000).then(function(pr){
+      if(pr && typeof pr === "object"){
+        S.progress = pr;
+        if(!pr.scanning && S.scanning){ load(); return; }
+        renderProgress();
+      }
+    }).catch(function(){});
+  }
+
+  function srcName(src){
+    return {manual:"manual",titulo:"título",banner:"banner",padrao:"padrão",servidor:"servidor"}[src] || "";
+  }
+  function protoPill(pp){
+    var p = pp.proto || "TCP";
+    var cls = p === "UDP" ? "udp" : (p === "TCP/UDP" ? "both" : "tcp");
+    return '<span class="pill ' + cls + '">' + esc(p) + '</span>';
+  }
+
+  var SVG_HEAD = '<svg viewBox="0 0 16 16" fill="none" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">';
+  var ICONS = {
+    ssh: SVG_HEAD + '<rect x="1.8" y="2.6" width="12.4" height="10.8" rx="2" stroke="#38bdf8" fill="#0d2238"/><path d="M4.5 6.2L6.8 8l-2.3 1.8M8.2 10h3.2" stroke="#38bdf8"/></svg>',
+    smb: SVG_HEAD + '<path d="M1.8 4.2a1.3 1.3 0 0 1 1.3-1.3h3l1.3 1.4h5.5a1.3 1.3 0 0 1 1.3 1.3v6.2a1.3 1.3 0 0 1-1.3 1.3H3.1a1.3 1.3 0 0 1-1.3-1.3z" stroke="#f59e0b" fill="#2b200d"/></svg>',
+    db: SVG_HEAD + '<ellipse cx="8" cy="4" rx="5" ry="2" stroke="#a78bfa" fill="#1e1738"/><path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2" stroke="#a78bfa"/></svg>',
+    clock: SVG_HEAD + '<circle cx="8" cy="8" r="6" stroke="#34d399" fill="#0d2921"/><path d="M8 4.6V8l2.4 1.5" stroke="#34d399"/></svg>',
+    dns: SVG_HEAD + '<circle cx="8" cy="8" r="6" stroke="#67e8f9" fill="#0b2830"/><ellipse cx="8" cy="8" rx="2.6" ry="6" stroke="#67e8f9"/><path d="M2 8h12M3.2 4.8h9.6M3.2 11.2h9.6" stroke="#67e8f9"/></svg>',
+    docker: SVG_HEAD + '<path d="M8 1.8l5.5 3v6.4L8 14.2l-5.5-3V4.8z" stroke="#38bdf8" fill="#0c2336"/><path d="M2.5 4.8L8 7.8l5.5-3M8 7.8v6.4" stroke="#38bdf8"/></svg>',
+    web: SVG_HEAD + '<circle cx="8" cy="8" r="6" stroke="#93c5fd" fill="#0f1f3d"/><path d="M2 8h12M8 2c2 2 2 10 0 12M8 2C6 4 6 12 8 14" stroke="#93c5fd"/></svg>',
+    plug: SVG_HEAD + '<path d="M6 1.8v3.4M10 1.8v3.4" stroke="#94a3b8"/><path d="M4 5.2h8v2.3a4 4 0 0 1-8 0z" stroke="#94a3b8" fill="#1b2436"/><path d="M8 11.5v2.7" stroke="#94a3b8"/></svg>'
+  };
+  function iconKind(pp){
+    var p = pp.port, nm = (String(pp.name || "") + " " + String((pp.docker && pp.docker.container) || "") + " " + String((pp.docker && pp.docker.image) || "")).toLowerCase();
+    if(p === 22 || /^ssh/.test(nm)) return "ssh";
+    if(p === 139 || p === 445 || /smb|compartilhamento/.test(nm)) return "smb";
+    if([3306,3307,5432,6379,27017].indexOf(p) >= 0 || /mariadb|mysql|postgres|redis|mongo/.test(nm)) return "db";
+    if(p === 123 || /\bntp\b/.test(nm)) return "clock";
+    if([53,137,138,5353].indexOf(p) >= 0) return "dns";
+    if(pp.url) return "web";
+    if(pp.docker) return "docker";
+    return "plug";
+  }
+  function iconHtml(h, pp){
+    var kind = iconKind(pp), img = "";
+    if(pp.url && pp.tcp !== false){
+      img = '<img alt="" loading="lazy" decoding="async" src="/api/favicon?ip=' + encodeURIComponent(h.ip) + '&port=' + pp.port + '" onload="if(this.naturalWidth){this.parentNode.classList.add(\'ok\')}else{this.remove()}" onerror="this.remove()">';
+    }
+    return '<span class="pico" title="' + esc(kind) + '">' + ICONS[kind] + img + '</span>';
+  }
+
+  function fmtNum(v, d){ return Number(v).toLocaleString("pt-BR", {minimumFractionDigits: d || 0, maximumFractionDigits: d == null ? 1 : d}); }
+  function fmtRate(bps){
+    if(bps == null) return "–";
+    var v = Number(bps);
+    if(v >= 1048576) return fmtNum(v / 1048576, 1) + " MB/s";
+    if(v >= 1024) return fmtNum(v / 1024, 0) + " KB/s";
+    return fmtNum(v, 0) + " B/s";
+  }
+  // Cor contínua da temperatura: interpolação linear RGB entre pontos de referência
+  var TEMP_STOPS = [
+    [30, [56, 189, 248]],   // azul frio
+    [36, [125, 211, 252]],  // azul claro frio
+    [46, [250, 204, 21]],   // amarelo quente baixo
+    [60, [251, 146, 60]],   // laranja intermediário
+    [75, [239, 68, 68]]     // vermelho muito quente
+  ];
+  function renderTempPill(m){
+  var tc = Number(m.temp_c);
+  var tmin = (m.temp_min_day != null && !isNaN(Number(m.temp_min_day))) ? Number(m.temp_min_day) : null;
+  var tmax = (m.temp_max_day != null && !isNaN(Number(m.temp_max_day))) ? Number(m.temp_max_day) : null;
+  var tl = (m.temps || []).map(function(t){ return {x: (t.label || "sensor") + ": " + fmtNum(t.temp_c, 1) + "°C"}; });
+  if(tmin != null && tmax != null){
+    tl.unshift({x: "Hoje — mín: " + fmtNum(tmin, 1) + "°C · máx: " + fmtNum(tmax, 1) + "°C"});
+  }
+  var hasMM = (tmin != null && tmax != null);
+  var tip = tl.length ? tipAttr("Sensores de temperatura" + (m.temp_label ? " (principal: " + m.temp_label + ")" : ""), tl) : '';
+  if(!hasMM){
+    return '<span class="m tmp tip"' + tip + '><b>Temp</b><span class="tv" style="color:' + tempColor(tc) + '">' + fmtNum(tc, 0) + '°C</span></span>';
+  }
+  var maxCls = tmax >= 60 ? 'tmax hot' : 'tmax';
+  return '<span class="m tmp has-mm tip"' + tip + '>'
+    + '<span class="tmin" title="Mínima do dia">↓' + fmtNum(tmin, 0) + '°</span>'
+    + '<span class="tcur"><b>Temp</b><span class="tv" style="color:' + tempColor(tc) + '">' + fmtNum(tc, 0) + '°C</span></span>'
+    + '<span class="' + maxCls + '" title="Máxima do dia">↑' + fmtNum(tmax, 0) + '°</span>'
+    + '</span>';
+}
+function tempColor(t){
+    t = Number(t);
+    if(!isFinite(t)) return "rgb(56, 189, 248)";
+    var S = TEMP_STOPS;
+    if(t <= S[0][0]) return "rgb(" + S[0][1].join(", ") + ")";
+    if(t >= S[S.length - 1][0]) return "rgb(" + S[S.length - 1][1].join(", ") + ")";
+    for(var i = 0; i < S.length - 1; i++){
+      var a = S[i], b = S[i + 1];
+      if(t >= a[0] && t <= b[0]){
+        var f = (t - a[0]) / (b[0] - a[0]);
+        var c = [0, 1, 2].map(function(k){ return Math.round(a[1][k] + (b[1][k] - a[1][k]) * f); });
+        return "rgb(" + c.join(", ") + ")";
+      }
+    }
+    return "rgb(56, 189, 248)";
+  }
+  function fmtLink(mbps){
+    if(!mbps) return null;
+    if(mbps >= 1000) return fmtNum(mbps / 1000, (mbps % 1000) ? 1 : 0) + " Gbps";
+    return mbps + " Mbps";
+  }
+  function bar(label, pct, text, title, noHot){
+    var p = Math.max(0, Math.min(100, Number(pct) || 0));
+    return '<span class="m' + (!noHot && p >= 90 ? ' hot' : '') + '"' + (title ? ' title="' + esc(title) + '"' : '') + '><b>' + label + '</b>' + text + '<i style="width:' + p + '%"></i></span>';
+  }
+  function tipAttr(title, lines){
+    return ' data-tip="' + esc(JSON.stringify({t: title, l: lines})) + '"';
+  }
+  // BSL-31: uso de memória RAM não é mais considerado erro do sistema (filtra agentes antigos)
+  function isRamErr(e){ return /^\s*(mem[oó]ria\s+)?ram\b.*cr[ií]tic/i.test(String(e == null ? "" : e)); }
+  function dropRamErrs(a){ return (Array.isArray(a) ? a : []).filter(function(e){ return !isRamErr(e); }); }
+  function errBadgeHtml(ip){
+    if(!M || !M.servers || !M.servers[ip]) return "";
+    var errs = dropRamErrs(M.servers[ip].errors);
+    if(!errs.length) return "";
+    return '<span class="errb tip"' +
+      tipAttr("Erros do sistema (" + errs.length + ")", errs.map(function(e){ return {x: e, bad: true}; })) + '>!</span>';
+  }
+  function diskErrStr(d){
+    var has = d.read_errors != null || d.write_errors != null || d.checksum_errors != null;
+    if(!has) return "";
+    var r = Number(d.read_errors || 0), w = Number(d.write_errors || 0), c = Number(d.checksum_errors || 0);
+    return (r + w + c > 0) ? (" · R:" + r + " W:" + w + " C:" + c) : " · R/W/C 0/0/0";
+  }
+  function latHtml(ms){
+    var warn = ms > 20;
+    return '<span class="m lat' + (warn ? ' warn' : '') + '" title="Latência"><span class="dot on"></span><b>Latência</b>' + fmtNum(ms, ms < 10 ? 1 : 0) + ' ms</span>';
+  }
+  function perfHtml(ip){
+    if(!M || !M.servers) return "";
+    var m = M.servers[ip];
+    if(!m) return "";
+    var out = "";
+    var full = ip === M.local_ip ? !!m.available : !!(m.api_ok || m.infos_ok || m.source === "infos" || m.source === "infos+truenas" || m.cpu_pct != null || m.ram_total_gb != null || m.uptime);
+    if(full){
+      if(m.cpu_pct != null) out += bar("CPU", m.cpu_pct, fmtNum(m.cpu_pct, m.cpu_pct < 10 ? 1 : 0) + "%");
+      if(m.ram_total_gb != null) out += bar("RAM", m.ram_pct, (m.ram_used_gb != null ? fmtNum(m.ram_used_gb, 1) + "/" : "") + fmtNum(m.ram_total_gb, m.ram_total_gb % 1 ? 1 : 0) + " GB", m.ram_pct != null ? fmtNum(m.ram_pct, 0) + "% em uso" : "", true);
+      if(m.temp_c != null){
+        out += renderTempPill(m);
+      }
+      if(m.rx_bps != null || m.tx_bps != null) out += '<span class="m net" title="Tráfego de rede ao vivo"><span class="dn">↓ ' + fmtRate(m.rx_bps) + '</span> · <span class="up">↑ ' + fmtRate(m.tx_bps) + '</span></span>';
+      if(m.uptime) out += '<span class="m"><b>Ativo</b>' + esc(m.uptime) + '</span>';
+      var dk = m.disks;
+      if(dk && dk.total > 0){
+        var bad = (dk.error_count || 0) > 0;
+        var lines = [];
+        (dk.error_disks || []).forEach(function(d){
+          if(!d.dev){
+            // erro de pool/RAID (sem disco específico): mostra só o motivo, ex.: "Pool ZFS HD: DEGRADED"
+            lines.push({x: "✖ " + (d.reason || ("Pool " + (d.pool || d.id || "?") + ": " + (d.status || "erro"))), bad: true});
+            return;
+          }
+          lines.push({x: "✖ HD " + d.dev + " (ID " + (d.id || "?") + ")" + (d.model ? " [" + d.model + "]" : "") + (d.pool ? " pool " + d.pool : "") + diskErrStr(d) + ": " + (d.reason || d.status || "erro"), bad: true});
+        });
+        (dk.pools || []).forEach(function(p){
+          var dup = (dk.error_disks || []).some(function(d){ return !d.dev && String(d.reason || "") === "Pool ZFS " + p.name + ": " + p.status; });
+          if(!dup) lines.push({x: "Pool " + p.name + ": " + p.status, bad: p.status !== "ONLINE"});
+        });
+        (dk.items || []).forEach(function(d){
+          if(d.status === "ERROR") return;
+          lines.push({x: d.dev + " · ID " + (d.id || "?") + (d.model ? " · " + d.model : "") + (d.pool ? " · pool " + d.pool : "") + (d.temp_c != null ? " · " + fmtNum(d.temp_c, 0) + "°C" : "") + diskErrStr(d) + " · OK"});
+        });
+        var txt = bad ? (dk.error_count + " erro" + (dk.error_count > 1 ? "s" : "")) : (dk.total + " OK");
+        out += '<span class="m hd tip ' + (bad ? 'bad' : 'good') + '"' + tipAttr("Saúde dos HDs" + (bad ? " — com erro:" : ""), lines) + '><b>HDs</b>' + txt + '</span>';
+      }
+      if(ip !== M.local_ip && m.ping_ms != null) out += latHtml(m.ping_ms);
+    } else if(ip !== M.local_ip) {
+      if(m.ping_ms != null) out += latHtml(m.ping_ms);
+      if(m.api_configured && m.api_ok === false && !m.infos_ok) out += '<span class="m" title="' + esc(m.api_error || "") + '"><b>API</b>sem resposta</span>';
+    }
+    return out;
+  }
+
+  // ==== BSL-43: badges de versão ====
+  function verFmt(v){ v = String(v == null ? "" : v).trim(); return v ? (/^v/i.test(v) ? "v" + v.slice(1) : "v" + v) : ""; }
+  function verBadgeHtml(o, latestFallback){
+    if(!o) return "";
+    var latest = o.version_latest || latestFallback || "";
+    if(o.version_legacy){
+      return '<span class="ver-badge old" title="' + esc("Aguardando atualização para " + (verFmt(latest) || "a versão mais recente")) + '">legado</span>';
+    }
+    var v = verFmt(o.agent_version);
+    if(!v) return "";
+    if(o.version_outdated){
+      return '<span class="ver-badge old" title="' + esc(v + (latest ? " → " + verFmt(latest) : " (desatualizado)")) + '">' + esc(v) + '</span>';
+    }
+    return '<span class="ver-badge" title="' + esc("Versão do agente: " + v) + '">' + esc(v) + '</span>';
+  }
+  function localVerHtml(ip){
+    if(M && M.servers && M.servers[ip]){
+      var m = M.servers[ip];
+      if(ip === M.local_ip) return '<span class="ver-badge" title="' + esc("Versão do sistema Monitor NAS: " + verFmt(m.agent_version || M.monitor_version || "1.0.0")) + '">' + esc(verFmt(m.agent_version || M.monitor_version || "1.0.0")) + '</span>';
+      return verBadgeHtml(m, M.latest_agent_versions && M.latest_agent_versions.local);
+    }
+    return "";
+  }
+  function updateMonitorVer(){
+    var v = (S && S.monitor_version) || (M && M.monitor_version);
+    var el = $("monVer");
+    if(el && v) el.textContent = verFmt(v);
+  }
+  function updateVerSlots(){
+    var els = document.querySelectorAll("[data-verb]");
+    for(var i = 0; i < els.length; i++) els[i].innerHTML = localVerHtml(els[i].getAttribute("data-verb"));
+    updateMonitorVer();
+  }
+
+  function renderPerf(){
+    var els = document.querySelectorAll(".perf[data-perf]");
+    for(var i = 0; i < els.length; i++){
+      var ip = els[i].getAttribute("data-perf");
+      var h = perfHtml(ip);
+      els[i].innerHTML = h;
+      var wrap = els[i].closest(".ch-perf");
+      if(wrap) wrap.style.display = h ? "" : "none";
+    }
+    var bels = document.querySelectorAll("[data-errb]");
+    for(var j = 0; j < bels.length; j++){
+      bels[j].innerHTML = errBadgeHtml(bels[j].getAttribute("data-errb"));
+    }
+    updateVerSlots();
+  }
+
+  var mBusy = false;
+  function loadMetrics(){
+    if(document.hidden || mBusy) return;
+    mBusy = true;
+    api("/api/metrics", null, 8000).then(function(j){
+      mBusy = false;
+      if(j && j.servers){ M = j; renderPerf(); }
+    }).catch(function(){ mBusy = false; });
+  }
+  document.addEventListener("visibilitychange", function(){ if(!document.hidden){ loadMetrics(); if(typeof load === "function") load(); } });
+  setInterval(loadMetrics, 20000);
+
+  var DEV_ICONS = {
+    router: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="12" width="18" height="8" rx="2"/><path d="M7 6l-2-3M17 6l2-3M12 6V2"/><circle cx="7" cy="16" r=".8" fill="currentColor"/><circle cx="10.5" cy="16" r=".8" fill="currentColor"/><path d="M14 16h3"/></svg>',
+    ap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 12.5a10 10 0 0 1 14 0M8 15.5a6 6 0 0 1 8 0"/><circle cx="12" cy="19" r="1.2" fill="currentColor"/><path d="M2 9.5a14 14 0 0 1 20 0"/></svg>',
+    pc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
+    phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/></svg>',
+    tv: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="13" rx="2"/><path d="M8 2.5L12 6l4-3.5"/></svg>',
+    printer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8V3h10v5"/><rect x="3" y="8" width="18" height="9" rx="2"/><rect x="7" y="14" width="10" height="7"/></svg>',
+    camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8l14-3 1.5 5L5 13z"/><circle cx="9" cy="10" r="1.5"/><path d="M10 13l1 7M7 20h7"/></svg>',
+    iot: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="7" y="7" width="10" height="10" rx="1.5"/><rect x="10" y="10" width="4" height="4"/><path d="M9 3v4M12 3v4M15 3v4M9 17v4M12 17v4M15 17v4M3 9h4M3 12h4M3 15h4M17 9h4M17 12h4M17 15h4"/></svg>',
+    console: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h10a5 5 0 0 1 5 5v1a3 3 0 0 1-5.5 1.7L15 14H9l-1.5 1.7A3 3 0 0 1 2 14v-1a5 5 0 0 1 5-5z"/><path d="M7 11v3M5.5 12.5h3"/><circle cx="16" cy="12" r=".8" fill="currentColor"/><circle cx="18" cy="13.5" r=".8" fill="currentColor"/></svg>',
+    unknown: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7"/><circle cx="12" cy="17" r=".8" fill="currentColor"/></svg>'
+  };
+  function devBadgeHtml(h){
+    if(!h || h.dedicated || !h.device_type) return "";
+    var t = DEV_ICONS[h.device_type] ? h.device_type : "unknown";
+    var lines = [{x: "Fabricante: " + (h.device_vendor || "Desconhecido")}];
+    if(h.device_hint) lines.push({x: h.device_hint});
+    if(h.mac) lines.push({x: "MAC " + h.mac});
+    return '<span class="dev-badge tip dt-' + t + '"' + tipAttr(h.device_label || "Dispositivo", lines) + '>' + DEV_ICONS[t] + '<span class="dl">' + esc(h.device_label || "Dispositivo") + '</span></span>';
+  }
+  var SYS_PORTS = {22:1,23:1,53:1,80:1,111:1,123:1,137:1,138:1,139:1,323:1,443:1,445:1,631:1,1900:1,3702:1,5353:1,5357:1,6000:1,6999:1,7465:1};
+  var showSysPorts = {};
+  // Aba "Portas" recolhida por padrão em cada cartão de NAS; estado aberto/fechado preservado entre refreshes.
+  var openPortsTabs = new Set();
+  function portsTabOpen(key, q){ return openPortsTabs.has(key) || !!q; }
+  function portsAccHtml(key, n, open){
+    return '<button type="button" class="ports-acc" data-ports-toggle="' + esc(key) + '" aria-expanded="' + (open ? 'true' : 'false') + '" title="' + (open ? 'Recolher' : 'Mostrar') + ' a lista de portas">' +
+      '<span class="pa-arrow">' + (open ? '▾' : '▸') + '</span><span>Portas</span><span class="pa-cnt">' + n + '</span></button>';
+  }
+  function dedRange(h){
+    if(h.range && h.range.length === 2) return [Number(h.range[0]), Number(h.range[1])];
+    var f = Number(h.final);
+    if(h.dedicated && f >= 91 && f <= 99) return [9000 + (f - 90) * 100, 9099 + (f - 90) * 100];
+    return null;
+  }
+  // Porta "do sistema": porta padrão de SO/infra ou genérica (padrão / 302 Found / Error response),
+  // FORA da faixa dedicada do NAS, sem container Docker, sem nome customizado e sem app TrueNAS.
+  function isSystemPort(pp, h, remote){
+    var port = Number(pp.port);
+    var rg = remote ? null : dedRange(h);
+    if(rg && port >= rg[0] && port <= rg[1]) return false;
+    if(remote && port >= 9000 && port <= 9999) return false;
+    if(pp.docker || pp.app_name || pp.label || pp.source === "manual") return false;
+    if(SYS_PORTS[port]) return true;
+    var nm = String(pp.name || ""), ti = String(pp.title || "");
+    if(pp.source === "padrao" || pp.source === "desconhecido") return true;
+    if(/^(Porta \d+|UDP \d+)/.test(nm)) return true;
+    if(/302 Found|Error response/i.test(nm) || /302 Found|Error response/i.test(ti)) return true;
+    return false;
+  }
+  function splitPorts(list, h, remote){
+    var app = [], sys = [];
+    (list || []).forEach(function(pp){ (isSystemPort(pp, h, remote) ? sys : app).push(pp); });
+    return {app: app, sys: sys};
+  }
+  function sysToggleHtml(key, n, open){
+    if(!n) return "";
+    return '<div class="sys-toggle"><button type="button" data-sys-toggle="' + esc(key) + '" aria-expanded="' + (open ? 'true' : 'false') + '">' +
+      (open ? '− ocultar ' : '+ ') + n + ' porta' + (n === 1 ? '' : 's') + ' do sistema' + (open ? '' : '') + '</button></div>';
+  }
+
+  function cardHtml(h, q){
+    var ports = h.ports || [];
+    var hostMatch = !q || h.ip.indexOf(q) >= 0 || ("." + h.final).indexOf(q) >= 0 || String(h.alias||"").toLowerCase().indexOf(q) >= 0 || String(h.hostname||"").toLowerCase().indexOf(q) >= 0;
+    var shown = hostMatch ? ports : ports.filter(function(pp){ return String(pp.port).indexOf(q) >= 0 || String(pp.name||"").toLowerCase().indexOf(q) >= 0 || String(pp.title||"").toLowerCase().indexOf(q) >= 0 || String(pp.proto||"").toLowerCase().indexOf(q) >= 0; });
+    if(q && !hostMatch && !shown.length) return "";
+
+    var canEdit = AUTH.authenticated;
+    var dispName = h.alias || h.hostname || h.ip;
+    var subMeta = [
+      !h.online ? (S.last_scan_at ? "offline / sem resposta" : "aguardando verificação") : "",
+      h.hostname && h.alias ? ("host: " + h.hostname) : "",
+      h.mac ? ("MAC " + h.mac) : "",
+      h.is_local ? "leitura local TCP/UDP" : ""
+    ].filter(Boolean).join(" · ");
+
+    var sp = h.dedicated ? splitPorts(shown, h, false) : {app: shown, sys: []};
+    var sysOpen = !!showSysPorts[h.ip] || !!q;
+    var visible = sysOpen ? sp.app.concat(sp.sys).sort(function(a, b){ return Number(a.port) - Number(b.port); }) : sp.app;
+    var sysSet = {};
+    sp.sys.forEach(function(pp){ sysSet[pp.port + "|" + (pp.proto || "")] = 1; });
+    var cntApp = h.dedicated ? splitPorts(ports, h, false).app.length : ports.length;
+    var pHtml = h.dedicated ? perfHtml(h.ip) : "";
+    var ncol = h.dedicated ? nasColorAttr(dispName, h.ip) : null;
+    var out = '<div class="card' + (h.dedicated ? ' hl' : '') + (ncol ? ncol.cls : '') + (h.online ? '' : ' off') + '"' + (ncol ? ncol.style : '') + '>';
+    out += '<div class="ch">';
+    var devB = devBadgeHtml(h);
+    out += '<div class="ch-top' + (devB ? ' has-dev' : '') + '">';
+    out += '<div class="ch-title"><span class="dot ' + (h.online ? 'on' : 'off') + '"></span>' +
+           '<span class="srv-name" title="' + esc(dispName) + '">' + esc(dispName) + '</span>' +
+           (canEdit ? '<button class="edit" data-host="' + esc(h.ip) + '" title="Editar nome do IP">✎</button>' : '') +
+           (h.dedicated ? '<span class="ver-slot" data-verb="' + esc(h.ip) + '">' + localVerHtml(h.ip) + '</span>' : '') +
+           '</div>';
+    if(devB) out += devB;
+    var appUpgs = Array.isArray(h.app_upgrades) ? h.app_upgrades : [];
+    var upgBadge = appUpgs.length
+      ? ((canEdit && h.online)
+          ? '<button type="button" class="upg-cnt rem-upd tip" data-upall="1" data-uip="' + esc(h.ip) + '" data-uname="' + esc(dispName) + '" data-uapps="' + esc(JSON.stringify(appUpgs.map(function(u){ return {name: u.name, custom: !!(u.custom_app || u.image_updates_available), version: u.version || "", latest: u.latest_version || ""}; }))) + '"' + tipAttr("Atualizações de apps (" + appUpgs.length + ")", appUpgs.map(function(u){ return {x: u.name + (u.custom_app ? " (Custom App)" : "")}; }).concat([{x: "Clique para escolher os apps e confirmar"}])) + '>↑ Atualizar (' + appUpgs.length + ')</button>'
+          : '<span class="upg-cnt tip"' + tipAttr("Atualizações de apps (" + appUpgs.length + ")", appUpgs.map(function(u){ return {x: u.name + (u.custom_app ? " (Custom App)" : "")}; })) + '>↑ ' + appUpgs.length + '</span>')
+      : '';
+    out += '<div class="ch-badges">' +
+           '<span class="port-cnt"' + (h.dedicated && ports.length !== cntApp ? ' title="' + cntApp + ' porta(s) de apps · ' + (ports.length - cntApp) + ' do sistema"' : '') + '>' + cntApp + ' porta' + (cntApp === 1 ? '' : 's') + '</span>' +
+           upgBadge +
+           (h.dedicated ? '<span data-errb="' + esc(h.ip) + '">' + errBadgeHtml(h.ip) + '</span>' : '') +
+           ((canEdit && h.dedicated && h.online) ? '<button type="button" class="reboot" data-reboot="' + esc(h.ip) + '" data-name="' + esc(dispName) + '" title="Reiniciar este NAS (requer login)">↻ Reiniciar</button>' : '') +
+           '</div>';
+    out += '</div>';
+
+    out += '<div class="ch-sub"><div class="ch-sub-left"><span class="ip-txt">' + esc(h.ip) + '</span>' +
+           (subMeta ? '<span>· ' + esc(subMeta) + '</span>' : '') + '</div>' +
+           (h.range ? '<span class="rb">Faixa ' + h.range[0] + '–' + h.range[1] + ' TCP/UDP</span>' : '') +
+           '</div>';
+
+    if(h.dedicated){
+      out += '<div class="ch-perf"' + (pHtml ? '' : ' style="display:none"') + '><div class="perf" data-perf="' + esc(h.ip) + '">' + pHtml + '</div></div>';
+    }
+    out += '</div>';
+    // v1.0.2: faixa "Atualização disponível" removida; os apps aparecem no modal do botão "↑ Atualizar (N)"
+
+    if(h.last_command) out += remoteCmdBannerHtml(h.last_command);
+
+    var pStart = out.length;
+    if(!visible.length){
+      out += '<div class="empty">' + (shown.length ? (sp.sys.length + ' porta' + (sp.sys.length === 1 ? '' : 's') + ' do sistema oculta' + (sp.sys.length === 1 ? '' : 's') + '.') : (ports.length ? '' : (h.online || !S.last_scan_at ? 'Nenhuma porta aberta encontrada nas portas verificadas.' : 'Sem resposta na última verificação.'))) + '</div>';
+    } else {
+      out += '<table><tbody>';
+      visible.forEach(function(pp){
+        var portTxt = pp.url ? '<a href="' + esc(pp.url) + '" target="_blank" rel="noopener">' + pp.port + '</a>' : String(pp.port);
+        var extra = "";
+        if(pp.docker){ extra = ' <span class="src' + (pp.docker.state !== "running" ? ' st-stopped' : '') + '">Docker · ' + esc(pp.docker.state) + '</span>'; }
+        else if(srcName(pp.source)){ extra = ' <span class="src">' + srcName(pp.source) + '</span>'; }
+        var det = [];
+        if(pp.label && pp.docker) det.push("container: " + pp.docker.container);
+        if(pp.title && pp.title !== pp.name) det.push(pp.title);
+        var upg = "";
+        if(pp.upgrade_available === true && pp.app_name){
+          var ul = [{x: "App: " + pp.app_name}];
+          if(pp.app_version || pp.app_latest_version) ul.push({x: "Versão: " + (pp.app_version || "?") + " → " + (pp.app_latest_version || "mais recente")});
+          if(canEdit) ul.push({x: "Clique para atualizar"});
+          var utip = tipAttr("Upgrade disponível · " + pp.app_name, ul);
+          upg = canEdit
+            ? '<button type="button" class="upg tip" data-usingle="1" data-upgrade="' + esc(pp.app_name) + '" data-uip="' + esc(h.ip) + '" data-uname="' + esc(h.alias || h.hostname || h.ip) + '" data-uport="' + esc(pp.port) + '" data-ucustom="' + (pp.app_custom || pp.image_updates_available ? '1' : '0') + '"' + utip + '>↑</button>'
+            : '<span class="upg tip"' + utip + '>↑</span>';
+        }
+        out += '<tr' + (sysSet[pp.port + "|" + (pp.proto || "")] ? ' class="sys-row"' : '') + '><td class="p">' + upg + 'porta ' + portTxt + '</td><td class="ico">' + iconHtml(h, pp) + '</td><td>= ' + esc(pp.name) + protoPill(pp) + extra +
+               (det.length ? '<div class="meta">' + esc(det.join(" · ")) + '</div>' : '') + '</td>' +
+               (canEdit ? '<td style="width:32px;text-align:right;padding-right:10px"><button class="edit" data-port="' + esc(h.ip) + ':' + pp.port + '" title="Editar nome da porta">✎</button></td>' : '') +
+               '</tr>';
+      });
+      out += '</tbody></table>';
+    }
+    if(h.dedicated && !q) out += sysToggleHtml(h.ip, sp.sys.length, !!showSysPorts[h.ip]);
+    if(h.dedicated){
+      var pKey = "local:" + h.ip;
+      var pOpen = portsTabOpen(pKey, q);
+      var pBody = out.slice(pStart);
+      out = out.slice(0, pStart) + portsAccHtml(pKey, ports.length, pOpen) +
+            '<div class="ports-body' + (pOpen ? '' : ' collapsed') + '">' + pBody + '</div>';
+    }
+
+    if(h.dedicated && h.free){
+      var f = h.free, usedSet = {};
+      (f.used||[]).forEach(function(p){ usedSet[p] = 1; });
+      var next = (f.free||[]).slice(0, 5);
+      out += '<details class="free" data-ip="' + esc(h.ip) + '"' + (openFree[h.ip] ? ' open' : '') + '><summary>' +
+             '<span>Portas livres na faixa <span class="cnt">' + f.free_count + ' livres de ' + f.total + '</span></span>' +
+             '<span class="nx">' + (next.length ? 'próximas: ' + next.join(", ") : 'nenhuma livre') + ' ▾</span></summary>';
+      if(!f.reliable) out += '<div class="warn">Servidor sem resposta: as portas abaixo podem não estar realmente livres.</div>';
+      if(!h.is_local) out += '<div class="meta" style="padding:0 15px 6px">UDP remoto só aparece quando o serviço responde; UDP silencioso pode não ser detectado.</div>';
+      out += '<div class="freelist">';
+      for(var p = f.start; p <= f.end; p++){
+        out += usedSet[p] ? '<span class="badge used">' + p + '</span>' : '<button class="badge" data-free="' + p + '" title="Copiar ' + p + '">' + p + '</button>';
+      }
+      out += '</div></details>';
+    }
+    out += '</div>';
+    return out;
+  }
+
+  function render(){
+    if(!S) return;
+    var scanning = S.scanning;
+    $("sub").innerHTML = (scanning ? '<span class="spin"></span>Verificando a rede…' :
+      'Verificação automática a cada ' + Math.round((S.interval_sec||3600)/60) + ' min · sub-redes: ' + esc((S.subnets_effective||[]).join(", "))) +
+      (S.docker && S.docker.available ? ' · Docker: ' + S.docker.containers + ' containers' : ' · Docker: indisponível') +
+      (S.last_error ? ' · <span class="st-stopped">erro: ' + esc(S.last_error) + '</span>' : '');
+    $("sHosts").textContent = S.totals ? S.totals.hosts : "–";
+    $("sPorts").textContent = S.totals ? S.totals.ports : "–";
+    $("sLast").textContent = S.last_scan_at ? S.last_scan_at + (S.last_duration_sec != null ? " (" + S.last_duration_sec + "s)" : "") : (scanning ? "em andamento" : "–");
+
+    var SCAN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.07 4.93A10 10 0 1 0 22 12"/><path d="M15.54 8.46a5 5 0 1 0 1.46 3.54"/><circle cx="12" cy="12" r="1" fill="currentColor"/><path d="M12 12 19 5"/></svg>';
+  var btn = $("btnScan");
+    btn.disabled = scanning || (S.manual_cooldown_sec > 0);
+    btn.innerHTML = (scanning ? '<span class="spin"></span>' : SCAN_ICON) + '<span class="scan-lbl">' + (scanning ? 'Escaneando…' : 'Escanear agora') + '</span>';
+    updateDiagButton();
+
+    var q = $("q").value.trim().toLowerCase();
+    var ded = "", oth = "", dedInactive = "", nInactive = 0, nDed = 0;
+    var scanned = !!S.last_scan_at;
+    (S.hosts||[]).forEach(function(h){
+      var c = cardHtml(h, q);
+      if(h.dedicated){
+        nDed++;
+        if(scanned && !h.online){ nInactive++; if(c) dedInactive += c; }
+        else ded += c;
+      } else { oth += c; }
+    });
+    if(dedInactive && SHOW_INACTIVE_DED) ded += dedInactive;
+    var dedEmpty = q ? 'Nenhum servidor dedicado ativo corresponde à busca.' : (nDed && nInactive === nDed ? 'Nenhum servidor dedicado ativo no momento.' : 'Nenhuma faixa configurada.');
+    $("gridDed").innerHTML = ded || '<div class="panel">' + dedEmpty + '</div>';
+    updateInactiveToggle(nInactive);
+    $("grid").innerHTML = oth || '<div class="panel">' + (!S.last_scan_at ? 'Primeira verificação em andamento…' : (q ? 'Nenhum outro dispositivo corresponde à busca.' : 'Nenhum outro dispositivo ativo encontrado.')) + '</div>';
+    $("foot").textContent = "Hora do servidor: " + (S.server_time || "") + " (America/Sao_Paulo)";
+    renderRemote();
+    updateMonitorVer();
+  }
+
+  function tick(){
+    if(!S) return;
+    if(S.next_scan_epoch){
+      var now = Date.now() / 1000 + skew;
+      $("sNext").textContent = S.scanning ? "após esta" : (S.next_scan_at || "") + " · em " + fmtDur(S.next_scan_epoch - now);
+    } else {
+      $("sNext").textContent = "–";
+    }
+    updateDiagButton();
+  }
+
+  var wasScanning = false, loading = false, timer = null;
+  function schedule(ms){ clearTimeout(timer); timer = setTimeout(load, ms); }
+  function load(){
+    if(loading) return Promise.resolve();
+    if(document.hidden){ schedule(15000); return Promise.resolve(); }  // aba oculta: não consulta o servidor
+    loading = true;
+    return api("/api/state", null, 10000).then(function(j){
+      loading = false;
+      if(!j || typeof j !== "object" || !("hosts" in j)) throw new Error("Resposta inesperada de /api/state");
+      S = j; skew = (j.server_epoch || Date.now()/1000) - Date.now()/1000;
+      if(wasScanning && !j.scanning) toast("Verificação concluída. Diagnóstico PDF liberado por 15 min.");
+      wasScanning = j.scanning;
+      try { render(); renderProgress(); tick(); cmdPollKick(); }
+      catch(e){ showLoadError("Erro ao montar a tela: " + (e && e.message ? e.message : e) + "."); }
+      schedule(j.scanning ? 1000 : 15000);
+    }).catch(function(e){
+      loading = false;
+      showLoadError((e && e.message ? e.message : "Falha de conexão") + ".");
+      schedule(5000);
+    });
+  }
+
+  // Login / Logout
+  function openLogin(){
+    $("loginErr").classList.remove("show");
+    $("loginErr").textContent = "";
+    $("inPass").value = "";
+    $("inPass").type = "password";
+    $("dlgLogin").showModal();
+    setTimeout(function(){ $("inUser").focus(); }, 40);
+  }
+  $("btnLogin").addEventListener("click", openLogin);
+  $("loginCancel").addEventListener("click", function(){ $("dlgLogin").close(); });
+  $("btnEye").addEventListener("click", function(){
+    var p = $("inPass");
+    p.type = p.type === "password" ? "text" : "password";
+    p.focus();
+  });
+  $("loginForm").addEventListener("submit", function(ev){
+    ev.preventDefault();
+    var u = $("inUser").value.trim(), p = $("inPass").value;
+    var errEl = $("loginErr"), subBtn = $("loginSubmit");
+    errEl.classList.remove("show");
+    subBtn.disabled = true; subBtn.innerHTML = '<span class="spin"></span>Entrando…';
+    api("/api/auth/login", {username: u, password: p}, 12000).then(function(j){
+      if(j && j.ok && j.authenticated){
+        $("inPass").value = "";
+        $("dlgLogin").close();
+        setAuth(j);
+        toast("Bem-vindo, " + j.username + ".");
+        load();
+      } else {
+        errEl.textContent = (j && j.error) || "Usuário ou senha inválidos.";
+        errEl.classList.add("show");
+      }
+    }).catch(function(){
+      errEl.textContent = "Falha de conexão com o servidor.";
+      errEl.classList.add("show");
+    }).finally(function(){
+      subBtn.disabled = false; subBtn.textContent = "Entrar";
+    });
+  });
+
+  $("btnLogout").addEventListener("click", function(){
+    api("/api/auth/logout", {}).then(function(){
+      setAuth({authenticated: false});
+      toast("Sessão encerrada.");
+      load();
+    });
+  });
+
+  // Scan manual
+  $("btnScan").addEventListener("click", function(){
+    if(!AUTH.authenticated){ openLogin(); return; }
+    var pb = $("prog"); pb.classList.remove("err"); pb.classList.add("show");
+    $("pgTitle").innerHTML = '<span class="spin"></span>Iniciando verificação…';
+    api("/api/scan", {}).then(function(j){
+      if(!j.ok){ toast(j.message || j.error || "Não foi possível iniciar."); return; }
+      if(j.message) toast(j.message);
+      load();
+    });
+  });
+
+  $("q").addEventListener("input", render);
+
+  function onGridClick(ev){
+    var fb = ev.target.closest("button[data-free]");
+    if(fb){
+      var v = fb.dataset.free;
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(v).then(function(){ toast("Porta " + v + " copiada."); }, function(){ toast("Porta livre: " + v); });
+      } else { toast("Porta livre: " + v); }
+      return;
+    }
+    var b = ev.target.closest("button.edit");
+    if(!b || !AUTH.authenticated) return;
+    if(b.dataset.host){
+      var h = (S.hosts||[]).filter(function(x){ return x.ip === b.dataset.host; })[0] || {};
+      editCtx = {kind:"host", ip:b.dataset.host};
+      $("alTitle").textContent = "Nome do IP " + b.dataset.host;
+      $("alInput").value = h.alias || "";
+    } else if(b.dataset.port){
+      var parts = b.dataset.port.split(":");
+      var cur = "";
+      (S.hosts||[]).forEach(function(x){ if(x.ip === parts[0]) (x.ports||[]).forEach(function(pp){ if(String(pp.port) === parts[1]) cur = pp.label || ""; }); });
+      editCtx = {kind:"port", ip:parts[0], port:parseInt(parts[1],10)};
+      $("alTitle").textContent = "Nome da porta " + parts[1] + " em " + parts[0];
+      $("alInput").value = cur;
+    }
+    $("dlgAlias").showModal(); setTimeout(function(){ $("alInput").focus(); }, 50);
+  }
+  $("grid").addEventListener("click", onGridClick);
+  document.addEventListener("click", function(ev){
+    var b = ev.target.closest ? ev.target.closest("button[data-sys-toggle]") : null;
+    if(!b) return;
+    var k = b.getAttribute("data-sys-toggle");
+    showSysPorts[k] = !showSysPorts[k];
+    render(); renderRemote();
+  });
+  document.addEventListener("click", function(ev){
+    var b = ev.target.closest ? ev.target.closest("button[data-ports-toggle]") : null;
+    if(!b) return;
+    var k = b.getAttribute("data-ports-toggle");
+    if(openPortsTabs.has(k)) openPortsTabs.delete(k); else openPortsTabs.add(k);
+    render(); renderRemote();
+  });
+  $("gridDed").addEventListener("click", onGridClick);
+  $("gridDed").addEventListener("toggle", function(ev){
+    var d = ev.target; if(d && d.dataset && d.dataset.ip) openFree[d.dataset.ip] = d.open;
+  }, true);
+
+  $("dlgAlias").addEventListener("close", function(){
+    if($("dlgAlias").returnValue !== "ok" || !editCtx) return;
+    var body = Object.assign({}, editCtx, {label: $("alInput").value});
+    api("/api/alias", body).then(function(j){ toast(j.ok ? "Nome salvo." : (j.error || "Erro ao salvar")); load(); });
+  });
+
+  // Configurações + TrueNAS API Keys + Telegram
+  function renderTk(cfgData){
+    var box = $("tkList"); if(!box) return;
+    var ranges = (cfgData && cfgData.ip_ranges) || (S && S.ip_ranges) || {};
+    var keys = (cfgData && cfgData.truenas_keys) || {};
+    var allIps = Object.keys(ranges).sort();
+    tkDirty = {};
+    if(!allIps.length){ box.innerHTML = '<div class="meta">Nenhum servidor com faixa dedicada.</div>'; return; }
+    // mostra só servidores em uso (online no scan atual) ou que já tenham API Key salva
+    var ips = allIps.filter(function(ip){
+      var h = ((S && S.hosts) || []).filter(function(x){ return x.ip === ip; })[0];
+      var online = !!(h && h.online);
+      var m = M && M.servers && M.servers[ip];
+      if(!online && ip !== (M && M.local_ip) && m && m.online) online = true;
+      if(ip === (M && M.local_ip) && h) online = online || !!h.online;
+      var k = keys[ip];
+      return online || !!(k && k.configured);
+    });
+    if(!ips.length){ box.innerHTML = '<div class="meta">Nenhum servidor online no momento.</div>'; return; }
+    box.innerHTML = ips.map(function(ip){
+      var k = keys[ip];
+      var al = ((S && S.hosts || []).filter(function(h){ return h.ip === ip; })[0] || {}).alias;
+      return '<div class="r"><div><strong>' + esc(al || ip) + '</strong><div class="st' + (k && k.configured ? ' ok' : '') + '">' +
+        (k && k.configured ? 'Chave salva (' + esc(k.scheme || 'https') + ':' + (k.port || 443) + ')' : 'Sem API Key') + '</div></div>' +
+        '<input type="password" data-tkkey="' + esc(ip) + '" placeholder="' + (k && k.configured ? 'Nova chave (opcional)' : 'Cole a API Key do TrueNAS') + '">' +
+        (k && k.configured ? '<button type="button" data-tkrm="' + esc(ip) + '">Remover</button>' : '<span></span>') + '</div>';
+    }).join("");
+  }
+
+  $("btnCfg").addEventListener("click", function(){
+    if(!AUTH.authenticated){ openLogin(); return; }
+    api("/api/config", null, 10000).then(function(j){
+      if(!j || !j.ok){ toast((j && j.error) || "Erro ao carregar configurações."); return; }
+      var ranges = j.ip_ranges || {};
+      $("cfgRanges").value = Object.keys(ranges).sort().map(function(ip){ return ip + " " + ranges[ip][0] + "-" + ranges[ip][1]; }).join("\n");
+      $("cfgSub").value = (j.subnets || []).join(", ");
+      $("cfgPorts").value = (j.extra_ports || []).join(", ");
+      $("cfgEff").textContent = "Em uso agora: " + (j.subnets_effective || []).join(", ");
+      renderTk(j);
+      var tg = j.telegram || {};
+      $("tgStatus").textContent = tg.configured
+        ? ("Ativo · Grupo " + (tg.chat_id || "-") + " (notifica novos erros, queda e recuperação de NAS)")
+        : "Não configurado no servidor.";
+      $("btnTgTest").disabled = !tg.configured;
+      $("dlgCfg").showModal();
+    });
+  });
+
+  $("tkList").addEventListener("click", function(ev){
+    var b = ev.target.closest("button[data-tkrm]"); if(!b) return;
+    var ip = b.getAttribute("data-tkrm");
+    tkDirty[ip] = {remove: true};
+    var row = b.closest(".r");
+    if(row){ row.querySelector(".st").textContent = "Será removida ao salvar"; row.querySelector(".st").classList.remove("ok"); }
+    b.disabled = true;
+  });
+
+  $("btnTgTest").addEventListener("click", function(){
+    var b = $("btnTgTest");
+    b.disabled = true; b.textContent = "Enviando…";
+    api("/api/telegram/test", {}, 10000).then(function(j){
+      toast(j && j.ok ? (j.message || "Teste enviado ao Telegram.") : ((j && j.error) || "Falha ao enviar teste."));
+    }).finally(function(){
+      b.disabled = false; b.textContent = "Testar Telegram";
+    });
+  });
+
+  $("dlgCfg").addEventListener("close", function(){
+    if($("dlgCfg").returnValue !== "ok") return;
+    var tk = {};
+    var ins = $("tkList").querySelectorAll("input[data-tkkey]");
+    for(var i = 0; i < ins.length; i++){
+      var ip = ins[i].getAttribute("data-tkkey");
+      if(tkDirty[ip] && tkDirty[ip].remove){ tk[ip] = {remove: true}; }
+      else if(ins[i].value.trim()){ tk[ip] = {key: ins[i].value.trim(), scheme: "https", port: 443}; }
+    }
+    for(var k in tkDirty){ if(tkDirty[k].remove) tk[k] = {remove: true}; }
+    api("/api/config", {subnets: $("cfgSub").value, extra_ports: $("cfgPorts").value, ip_ranges: $("cfgRanges").value, truenas_keys: tk}).then(function(j){
+      toast(j.ok ? "Configuração salva. Vale a partir da próxima verificação." : (j.error || "Erro ao salvar"));
+      load();
+    });
+  });
+
+  // Floating tooltip
+  (function(){
+    var tip = $("ftip");
+    function hide(){ tip.style.display = "none"; }
+    function place(ev){
+      var pad = 14, w = tip.offsetWidth, hh = tip.offsetHeight;
+      var x = ev.clientX + pad, y = ev.clientY + pad;
+      if(x + w > window.innerWidth - 6) x = ev.clientX - w - pad;
+      if(y + hh > window.innerHeight - 6) y = ev.clientY - hh - pad;
+      tip.style.left = Math.max(4, x) + "px"; tip.style.top = Math.max(4, y) + "px";
+    }
+    document.addEventListener("mouseover", function(ev){
+      var el = ev.target.closest ? ev.target.closest(".tip[data-tip]") : null;
+      if(!el) return;
+      var d; try{ d = JSON.parse(el.getAttribute("data-tip")); }catch(e){ return; }
+      var hasBad = (d.l || []).some(function(l){ return l.bad; });
+      var h = '<div class="th' + (hasBad ? '' : ' ok') + '">' + esc(d.t || "") + '</div>';
+      (d.l || []).forEach(function(l){ h += '<div class="tl' + (l.bad ? ' bad' : '') + '">' + esc(l.x) + '</div>'; });
+      tip.innerHTML = h; tip.style.display = "block"; place(ev);
+    });
+    document.addEventListener("mousemove", function(ev){ if(tip.style.display === "block") place(ev); });
+    document.addEventListener("mouseout", function(ev){
+      var el = ev.target.closest ? ev.target.closest(".tip[data-tip]") : null;
+      if(el && !(ev.relatedTarget && el.contains(ev.relatedTarget))) hide();
+    });
+    window.addEventListener("scroll", hide, true);
+  })();
+
+  // Diagnóstico PDF (somente autenticado + scan recente)
+  (function(){
+    var b = $("btnPdf"); if(!b) return;
+    b.addEventListener("click", function(){
+      if(b.disabled || !AUTH.authenticated) return;
+      b.disabled = true;
+      var span = b.querySelector("span");
+      var origTxt = span ? span.textContent : "Diagnóstico PDF";
+      if(span) span.textContent = "Gerando PDF…";
+      var ctrl = window.AbortController ? new AbortController() : null;
+      var to = setTimeout(function(){ if(ctrl) ctrl.abort(); }, 60000);
+      fetch("/api/diagnostics/pdf", Object.assign({credentials: "same-origin"}, ctrl ? {signal: ctrl.signal} : {})).then(function(r){
+        if(!r.ok){
+          return r.json().catch(function(){ return {}; }).then(function(j){
+            throw new Error((j && j.error) || ("HTTP " + r.status));
+          });
+        }
+        var cd = r.headers.get("Content-Disposition") || "";
+        var mm = /filename="?([^";]+)"?/.exec(cd);
+        return r.blob().then(function(bl){ return {bl: bl, name: mm ? mm[1] : "diagnostico-nas.pdf"}; });
+      }).then(function(o){
+        var url = URL.createObjectURL(o.bl);
+        var a = document.createElement("a"); a.href = url; a.download = o.name;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+        toast("Relatório de diagnóstico PDF baixado.");
+      }).catch(function(e){
+        toast((e && e.message) || "Não foi possível gerar o diagnóstico PDF.");
+        updateDiagButton();
+      }).finally(function(){
+        clearTimeout(to); b.disabled = false;
+        if(span) span.textContent = origTxt;
+      });
+    });
+  })();
+
+  setInterval(tick, 1000);
+  setInterval(tickProgress, 1000);
+  loadAuth().then(function(){ loadMetrics(); load(); });
+
+  // Reiniciar NAS (somente logados)
+  var rbCtx = null;
+  function showRebootInfo(title, text){
+    $("rbiTitle").textContent = title;
+    $("rbiText").textContent = text;
+    $("dlgRebootInfo").showModal();
+  }
+  $("rbiOk").addEventListener("click", function(){ $("dlgRebootInfo").close(); });
+  $("rbCancel").addEventListener("click", function(){ $("dlgReboot").close(); rbCtx = null; });
+  function scheduleRemoteCmdRefresh(){
+    setTimeout(function(){ load(); }, 5000);
+    setTimeout(function(){ load(); }, 16000);
+    cmdPollKick();
+  }
+  // Enquanto houver comando em andamento (remoto ou local), atualiza a barra/% a cada 2,5 s
+  var cmdPollTimer = null, cmdPollBusy = false;
+  function cmdAnyActive(){
+    if(!S) return false;
+    var rem = Array.isArray(S.remote_nas) ? S.remote_nas : [];
+    var loc = Array.isArray(S.hosts) ? S.hosts : [];
+    return rem.some(function(r){ return r && cmdIsActive(r.last_command); }) ||
+           loc.some(function(h){ return h && cmdIsActive(h.last_command); });
+  }
+  function cmdPollKick(){
+    if(cmdPollTimer || !cmdAnyActive()) return;
+    cmdPollTimer = setTimeout(cmdPollTick, 2500);
+  }
+  function cmdPollTick(){
+    cmdPollTimer = null;
+    if(!cmdAnyActive()) return;
+    if(document.hidden || loading || cmdPollBusy){ cmdPollTimer = setTimeout(cmdPollTick, 2500); return; }
+    cmdPollBusy = true;
+    api("/api/status", null, 10000).then(function(j){
+      if(j && typeof j === "object" && ("hosts" in j)){
+        S = j; skew = (j.server_epoch || Date.now()/1000) - Date.now()/1000;
+        try { render(); } catch(e){}
+      }
+    }).catch(function(){}).finally(function(){
+      cmdPollBusy = false;
+      if(cmdAnyActive()) cmdPollTimer = setTimeout(cmdPollTick, 2500);
+    });
+  }
+  document.addEventListener("click", function(ev){
+    var b = ev.target.closest ? ev.target.closest("button.reboot[data-reboot], button.reboot[data-reboot-remote]") : null;
+    if(!b) return;
+    ev.preventDefault();
+    if(!AUTH.authenticated) return;
+    var rid = b.getAttribute("data-reboot-remote");
+    if(rid){
+      var rname = b.getAttribute("data-name") || rid;
+      rbCtx = {remote_id: rid, name: rname};
+      $("rbTarget").textContent = rname + " · remoto (" + rid + ")";
+      $("rbErr").textContent = ""; $("rbErr").classList.remove("show");
+      $("rbOk").disabled = false;
+      $("dlgReboot").showModal();
+      return;
+    }
+    var ip = b.getAttribute("data-reboot");
+    var name = b.getAttribute("data-name") || ip;
+    api("/api/config", null, 10000).then(function(j){
+      if(!j || !j.ok){ toast((j && j.error) || "Erro ao verificar a API Key."); return; }
+      var k = (j.truenas_keys || {})[ip];
+      if(!(k && k.configured)){
+        showRebootInfo("API Key do TrueNAS não configurada", "Configure a API Key do TrueNAS deste servidor em ⚙ Configurações (com permissão de sistema/reboot) para reiniciar por aqui.");
+        return;
+      }
+      rbCtx = {ip: ip, name: name};
+      $("rbTarget").textContent = name + " · " + ip;
+      $("rbErr").textContent = ""; $("rbErr").classList.remove("show");
+      $("rbOk").disabled = false;
+      $("dlgReboot").showModal();
+    });
+  });
+  $("rbOk").addEventListener("click", function(){
+    if(!rbCtx || !AUTH.authenticated) return;
+    var ctx = rbCtx;
+    var btn = $("rbOk");
+    btn.disabled = true;
+    var payload = ctx.remote_id ? {remote_id: ctx.remote_id, confirm: true} : {ip: ctx.ip, confirm: true};
+    api("/api/nas/reboot", payload, 20000).then(function(j){
+      if(j && j.ok){
+        $("dlgReboot").close(); rbCtx = null;
+        toast(j.message || ("Reinício de " + ctx.name + " solicitado."));
+        load(); scheduleRemoteCmdRefresh();
+      } else {
+        var rbMsg = (j && (j.error || j.detail || j.message)) || "";
+        if(!rbMsg) rbMsg = "Não foi possível solicitar o reinício" + (j && j._status ? " (HTTP " + j._status + ")" : "") + ".";
+        else if(j && j._status && j._status >= 400 && rbMsg.indexOf("HTTP " + j._status) < 0) rbMsg += " (HTTP " + j._status + ")";
+        $("rbErr").textContent = rbMsg;
+        $("rbErr").classList.add("show");
+      }
+    }).catch(function(){
+      $("rbErr").textContent = "Falha de comunicação com o monitor.";
+      $("rbErr").classList.add("show");
+    }).finally(function(){ btn.disabled = false; });
+  });
+
+  // Upgrade de apps do TrueNAS (v1.0.2: modal com checkboxes)
+  var upCtx = null;
+  function upNormApps(raw){
+    var arr = [];
+    try { arr = JSON.parse(raw || "[]"); } catch(e) { arr = []; }
+    if(!Array.isArray(arr)) return [];
+    return arr.map(function(a){ return (typeof a === "string") ? {name: a} : a; }).filter(function(a){ return a && a.name; });
+  }
+  function upSelected(){
+    var out = [], cbs = $("upList").querySelectorAll("input[type=checkbox]");
+    for(var i = 0; i < cbs.length; i++) if(cbs[i].checked) out.push(cbs[i].value);
+    return out;
+  }
+  function upSync(){
+    if(!upCtx || !upCtx.picker) return;
+    var sel = upSelected(), total = upCtx.apps.length, n = sel.length;
+    var all = n === total;
+    $("upCount").textContent = n + " de " + total + " marcado" + (total === 1 ? "" : "s");
+    $("upToggleAll").textContent = all ? "Desmarcar todos" : "Marcar todos";
+    $("upToggleAll").style.display = total >= 2 ? "" : "none";
+    var nm = upCtx.name || upCtx.remote_id || upCtx.ip;
+    if(all){
+      $("upTarget").textContent = total === 1 ? ("Atualizar o app disponível em " + nm) : ("Atualizar todos os " + total + " apps disponíveis em " + nm);
+    } else if(n === 1){
+      $("upTarget").textContent = "Atualizar somente \u201c" + sel[0] + "\u201d em " + nm;
+    } else if(n > 1){
+      $("upTarget").textContent = "Atualizar " + n + " dos " + total + " apps disponíveis em " + nm;
+    } else {
+      $("upTarget").textContent = "Nenhum app marcado em " + nm;
+    }
+    var ok = $("upOk");
+    ok.disabled = n === 0;
+    ok.textContent = n === 0 ? "Selecione ao menos 1 app" : (all ? (total === 1 ? "Atualizar" : "Atualizar todos (" + total + ")") : (n === 1 ? "Atualizar 1 app" : "Atualizar selecionados (" + n + ")"));
+  }
+  function upOpenPicker(apps, ctx, preselect){
+    upCtx = {picker: true, apps: apps, ip: ctx.ip || "", remote_id: ctx.remote_id || "", name: ctx.name};
+    $("upTitle").textContent = apps.length === 1 ? "⬆️ Atualizar app do TrueNAS" : "⬆️ Atualizar apps do TrueNAS";
+    var ul = $("upList");
+    ul.classList.add("chk");
+    ul.innerHTML = apps.map(function(a, i){
+      var on = !preselect || preselect === a.name;
+      var ver = (a.version || a.latest) ? esc((a.version || "?") + " → " + (a.latest || "mais recente")) : "";
+      return '<li><label class="up-opt"><input type="checkbox" value="' + esc(a.name) + '"' + (on ? " checked" : "") + '>' +
+             '<span class="up-nm">↑ ' + esc(a.name) + '</span>' + (a.custom ? '<span class="up-tag">imagem Docker</span>' : '') +
+             (ver ? '<span class="up-ver">' + ver + '</span>' : '') + '</label></li>';
+    }).join("");
+    ul.style.display = "";
+    $("upListHead").style.display = apps.length >= 2 ? "" : "none";
+    $("upInfo").textContent = (upCtx.remote_id ? ("remoto · " + upCtx.remote_id) : upCtx.ip) + (apps.length > 1 ? " · marque os apps desejados · um de cada vez, em sequência" : "");
+    $("upErr").textContent = ""; $("upErr").classList.remove("show");
+    upSync();
+    $("dlgUpgrade").showModal();
+  }
+  $("upList").addEventListener("change", function(ev){ if(ev.target && ev.target.type === "checkbox") upSync(); });
+  $("upToggleAll").addEventListener("click", function(){
+    var cbs = $("upList").querySelectorAll("input[type=checkbox]"), all = upSelected().length === cbs.length;
+    for(var i = 0; i < cbs.length; i++) cbs[i].checked = !all;
+    upSync();
+  });
+  // seta "↑" ao lado de uma porta: abre o modal com aquele app já marcado (os demais desmarcados)
+  document.addEventListener("click", function(ev){
+    var b = ev.target.closest ? ev.target.closest("button.upg[data-upgrade]") : null;
+    if(!b) return;
+    ev.preventDefault();
+    if(!AUTH.authenticated) return;
+    var appName = b.getAttribute("data-upgrade");
+    var card = b.closest(".card");
+    var ab = card ? card.querySelector("button[data-upall]") : null;
+    var apps = ab ? upNormApps(ab.getAttribute("data-uapps")) : [];
+    if(!apps.some(function(a){ return a.name === appName; })) apps = [{name: appName, custom: b.getAttribute("data-ucustom") === "1"}].concat(apps);
+    upOpenPicker(apps, {ip: b.getAttribute("data-uip") || "", remote_id: b.getAttribute("data-uremote") || "", name: b.getAttribute("data-uname")}, appName);
+  });
+  // botão "↑ Atualizar (N)": abre o modal com todos os apps disponíveis marcados
+  document.addEventListener("click", function(ev){
+    var ab = ev.target.closest ? ev.target.closest("button[data-upall]") : null;
+    if(!ab) return;
+    ev.preventDefault();
+    if(!AUTH.authenticated) return;
+    var apps = upNormApps(ab.getAttribute("data-uapps"));
+    if(!apps.length) return;
+    upOpenPicker(apps, {ip: ab.getAttribute("data-uip") || "", remote_id: ab.getAttribute("data-uremote") || "", name: ab.getAttribute("data-uname")}, null);
+  });
+  $("upOk").addEventListener("click", function(){
+    if(!upCtx || !AUTH.authenticated) return;
+    var ctx = upCtx;
+    var btn = $("upOk");
+    btn.disabled = true; btn.textContent = "Enviando…";
+    var sel = upSelected();
+    if(!sel.length){ btn.disabled = true; btn.textContent = "Selecione ao menos 1 app"; return; }
+    var payload = ctx.remote_id ? {remote_id: ctx.remote_id, apps: sel, confirm: true} : {ip: ctx.ip, apps: sel, confirm: true};
+    api("/api/nas/app-upgrade", payload, 25000).then(function(j){
+      if(j && j.ok){
+        btn.textContent = ctx.remote_id ? "Upgrade enfileirado…" : "Upgrade iniciado no TrueNAS…";
+        toast(j.message || "Atualização iniciada.");
+        setTimeout(function(){
+          $("dlgUpgrade").close(); upCtx = null; load();
+          scheduleRemoteCmdRefresh();
+        }, 1200);
+      } else {
+        $("upErr").textContent = (j && j.error) || "Não foi possível iniciar o upgrade.";
+        $("upErr").classList.add("show");
+        btn.disabled = false; upSync();
+      }
+    }).catch(function(){
+      $("upErr").textContent = "Falha de comunicação com o monitor.";
+      $("upErr").classList.add("show");
+      btn.disabled = false; upSync();
+    });
+  });
+  // plugins carregados dinamicamente via /api/plugins
+
+
+  // Servidores dedicados inativos/offline: ocultos por padrão
+  var SHOW_INACTIVE_DED = false;
+  function updateInactiveToggle(n){
+    var b = $("inactToggle"); if(!b) return;
+    if(!n){ b.classList.add("hidden"); SHOW_INACTIVE_DED = false; b.classList.remove("on"); return; }
+    b.classList.remove("hidden");
+    b.classList.toggle("on", SHOW_INACTIVE_DED);
+    b.setAttribute("aria-expanded", SHOW_INACTIVE_DED ? "true" : "false");
+    b.textContent = SHOW_INACTIVE_DED ? ("ocultar " + n + " inativo" + (n > 1 ? "s" : "")) : (n + " inativo" + (n > 1 ? "s" : "") + " oculto" + (n > 1 ? "s" : ""));
+  }
+  $("inactToggle").addEventListener("click", function(){
+    SHOW_INACTIVE_DED = !SHOW_INACTIVE_DED;
+    if(S) render();
+  });
+
+  // ===================== NAS remotos (agentes em modo push) =====================
+  function remoteAgeTxt(sec){
+    if(sec == null) return "sem envio";
+    sec = Math.max(0, Math.floor(sec));
+    if(sec < 60) return "há " + sec + "s";
+    if(sec < 3600) return "há " + Math.floor(sec / 60) + " min";
+    if(sec < 86400) return "há " + Math.floor(sec / 3600) + " h";
+    return "há " + Math.floor(sec / 86400) + " d";
+  }
+  function remotePerfHtml(m){
+    if(!m) return '<span class="m wait"><b>Métricas</b><span>aguardando primeiro envio após reinício do monitor</span></span>';
+    var out = "";
+    if(m.cpu_pct != null) out += bar("CPU", m.cpu_pct, fmtNum(m.cpu_pct, m.cpu_pct < 10 ? 1 : 0) + "%");
+    if(m.ram_total_gb != null) out += bar("RAM", m.ram_pct, (m.ram_used_gb != null ? fmtNum(m.ram_used_gb, 1) + "/" : "") + fmtNum(m.ram_total_gb, m.ram_total_gb % 1 ? 1 : 0) + " GB", m.ram_pct != null ? fmtNum(m.ram_pct, 0) + "% em uso" : "", true);
+    if(m.temp_c != null){
+      out += renderTempPill(m);
+    }
+    if(m.rx_bps != null || m.tx_bps != null) out += '<span class="m net" title="Tráfego de rede ao vivo"><span class="dn">↓ ' + fmtRate(m.rx_bps) + '</span> · <span class="up">↑ ' + fmtRate(m.tx_bps) + '</span></span>';
+    if(m.uptime) out += '<span class="m"><b>Ativo</b>' + esc(m.uptime) + '</span>';
+    var dk = m.disks;
+    if(dk && dk.total > 0){
+      var bad = (dk.error_count || 0) > 0;
+      var lines = [];
+      (dk.error_disks || []).forEach(function(d){
+        if(!d.dev){ lines.push({x: "✖ " + (d.reason || ("Pool " + (d.pool || d.id || "?") + ": " + (d.status || "erro"))), bad: true}); return; }
+        lines.push({x: "✖ HD " + d.dev + " (ID " + (d.id || "?") + ")" + (d.model ? " [" + d.model + "]" : "") + diskErrStr(d) + ": " + (d.reason || d.status || "erro"), bad: true});
+      });
+      (dk.pools || []).forEach(function(p){
+        var dup = (dk.error_disks || []).some(function(d){ return !d.dev && String(d.reason || "") === "Pool ZFS " + p.name + ": " + p.status; });
+        if(!dup) lines.push({x: "Pool " + p.name + ": " + p.status, bad: p.status !== "ONLINE"});
+      });
+      (dk.items || []).forEach(function(d){
+        if(d.status === "ERROR") return;
+        lines.push({x: d.dev + " · ID " + (d.id || "?") + (d.model ? " · " + d.model : "") + (d.temp_c != null ? " · " + fmtNum(d.temp_c, 0) + "°C" : "") + " · OK"});
+      });
+      out += '<span class="m hd tip ' + (bad ? 'bad' : 'good') + '"' + tipAttr("Saúde dos HDs" + (bad ? " — com erro:" : ""), lines) + '><b>HDs</b>' + (bad ? (dk.error_count + " erro" + (dk.error_count > 1 ? "s" : "")) : (dk.total + " OK")) + '</span>';
+    }
+    return out;
+  }
+  function remoteErrBadge(m){
+    var errs = dropRamErrs(m && m.errors);
+    if(!errs.length) return "";
+    return '<span class="errb tip"' + tipAttr("Erros do sistema (" + errs.length + ")", errs.map(function(e){ return {x: e, bad: true}; })) + '>!</span>';
+  }
+  function remotePortsHtml(r){
+    var ports = Array.isArray(r.ports) ? r.ports : [];
+    var conts = Array.isArray(r.docker_containers) ? r.docker_containers : [];
+    if(!ports.length && !conts.length && !r.docker_summary) return "";
+    var key = "remote:" + r.nas_id;
+    var sp = splitPorts(ports, r, true);
+    var open = !!showSysPorts[key];
+    var visible = open ? sp.app.concat(sp.sys).sort(function(a, b){ return Number(a.port) - Number(b.port); }) : sp.app;
+    var sysSet = {};
+    sp.sys.forEach(function(pp){ sysSet[pp.port + "|" + (pp.proto || "")] = 1; });
+    var out = '<div class="remote-apps">';
+    var pOpen = portsTabOpen(key, "");
+    var meta = [];
+    var ds = r.docker_summary;
+    if(ds && ds.total != null) meta.push('<span class="pill-s' + (ds.stopped ? '' : '') + '">Docker: ' + (ds.running || 0) + ' em execução de ' + ds.total + '</span>');
+    var pools = Array.isArray(r.zfs_pools) ? r.zfs_pools : [];
+    pools.forEach(function(p){ var bad = p.status && p.status !== "ONLINE"; meta.push('<span class="pill-s' + (bad ? ' bad' : '') + '">Pool ' + esc(p.name) + ': ' + esc(p.status || "?") + '</span>'); });
+    var ups = (Array.isArray(r.truenas_apps) ? r.truenas_apps : []).filter(function(a){ return a.upgrade_available; });
+    if(ups.length) meta.push('<span class="pill-s tip"' + tipAttr("Atualizações de apps (" + ups.length + ")", ups.map(function(u){ return {x: u.name || "?"}; })) + '>↑ ' + ups.length + ' app' + (ups.length === 1 ? '' : 's') + ' com atualização</span>');
+    if(meta.length) out += '<div class="remote-meta">' + meta.join("") + '</div>';
+    out += portsAccHtml(key, ports.length, pOpen) + '<div class="ports-body' + (pOpen ? '' : ' collapsed') + '">';
+    if(visible.length){
+      out += '<table><tbody>';
+      visible.forEach(function(pp){
+        var extra = "";
+        if(pp.docker){ extra = ' <span class="src' + (pp.docker.state !== "running" ? ' st-stopped' : '') + '">Docker · ' + esc(pp.docker.state || "?") + '</span>'; }
+        else if(srcName(pp.source)){ extra = ' <span class="src">' + srcName(pp.source) + '</span>'; }
+        var det = [];
+        if(pp.docker && pp.docker.image) det.push(pp.docker.image);
+        var upg = "";
+        if(pp.upgrade_available === true && pp.app_name){
+          var canUpg = AUTH.authenticated && !!r.online;
+          var ul = [{x: "App: " + pp.app_name}];
+          if(pp.app_version || pp.app_latest_version) ul.push({x: "Versão: " + (pp.app_version || "?") + " → " + (pp.app_latest_version || "mais recente")});
+          if(canUpg) ul.push({x: "Clique para atualizar no TrueNAS remoto"});
+          var utip = tipAttr("Upgrade disponível · " + pp.app_name, ul);
+          upg = canUpg
+            ? '<button type="button" class="upg tip" data-usingle="1" data-upgrade="' + esc(pp.app_name) + '" data-uremote="' + esc(r.nas_id) + '" data-uname="' + esc(r.nas_name || r.nas_id) + '" data-uport="' + esc(pp.port) + '" data-ucustom="' + (pp.app_custom || pp.image_updates_available ? '1' : '0') + '"' + utip + '>↑</button>'
+            : '<span class="upg tip"' + utip + '>↑</span>';
+        }
+        out += '<tr' + (sysSet[pp.port + "|" + (pp.proto || "")] ? ' class="sys-row"' : '') + '><td class="p">' + upg + 'porta ' + pp.port + '</td><td class="ico">' + iconHtml({ip: ""}, Object.assign({}, pp, {url: null})) + '</td><td>= ' + esc(pp.name) + protoPill(pp) + extra +
+               (det.length ? '<div class="meta">' + esc(det.join(" · ")) + '</div>' : '') + '</td></tr>';
+      });
+      out += '</tbody></table>';
+    } else if(ports.length) {
+      out += '<div class="empty">' + sp.sys.length + ' porta' + (sp.sys.length === 1 ? '' : 's') + ' do sistema oculta' + (sp.sys.length === 1 ? '' : 's') + '.</div>';
+    }
+    out += sysToggleHtml(key, sp.sys.length, open);
+    out += '</div>';
+    return out + '</div>';
+  }
+
+  function cmdProgressPct(lc){
+    var st = String(lc.status || "");
+    var p = (lc.progress === null || lc.progress === undefined || lc.progress === "") ? NaN : Number(lc.progress);
+    if(!isFinite(p)){
+      p = (st === "ok" || st === "done") ? 100 : (st === "queued" ? (lc.action === "reboot" ? 15 : 10) : (st === "dispatched" ? 25 : 0));
+    }
+    if(st === "ok" || st === "done") p = 100;
+    return Math.max(0, Math.min(100, Math.round(p)));
+  }
+  function cmdIsActive(lc){
+    var st = lc && String(lc.status || "");
+    return st === "queued" || st === "dispatched" || st === "running";
+  }
+  function remoteCmdBannerHtml(lc){
+    if(!lc || !lc.status) return "";
+    var st = String(lc.status || "");
+    var done = st === "ok" || st === "done";
+    // concluído com sucesso: oculta a faixa (fica visível só em andamento ou em falha/expirado)
+    if(done) return "";
+    var ico = (st === "error" || st === "expired") ? "✕" : "⏳";
+    var actMap = {reboot: "Reinício", app_upgrade: "Upgrade", rescan: "Atualização"};
+    var lbl = actMap[lc.action] || lc.action || "Comando";
+    if(lc.batch) lbl = lc.batch_scope === "selected" ? (lc.batch_total === 1 ? "Upgrade" : "Atualizar selecionados") : "Atualizar todos";
+    if(lc.target) lbl += " (" + lc.target + ")";
+    var pct = cmdProgressPct(lc);
+    return '<div class="rem-cmd rcmd-bar st-' + esc(st) + (cmdIsActive(lc) ? ' rc-active' : '') + '">' +
+           '<div class="rc-head"><span class="rc-txt"><b>' + ico + ' ' + esc(lbl) + ':</b> ' + esc(lc.message || "") + '</span>' +
+           '<span class="rc-right"><span class="rc-pct">' + pct + '%</span>' +
+           (lc.ts_brt ? '<span class="rc-ts">' + esc(lc.ts_brt) + '</span>' : '') + '</span></div>' +
+           '<div class="rc-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="rc-fill" style="width:' + pct + '%"></div></div>' +
+           '</div>';
+  }
+
+  function remoteCardHtml(r){
+    var on = !!r.online, m = r.metrics;
+    var canEdit = AUTH.authenticated;
+    var name = r.nas_name || r.nas_id;
+    var pHtml = remotePerfHtml(m);
+    var appUpgs = (Array.isArray(r.truenas_apps) ? r.truenas_apps : []).filter(function(a){
+      return a && (a.upgrade_available || a.image_updates_available);
+    });
+    var rcol = nasColorAttr(name, r.nas_id);
+    var out = '<div class="card hl remote' + rcol.cls + (on ? '' : ' off') + '"' + rcol.style + ' data-remote-card="' + esc(r.nas_id) + '"><div class="ch"><div class="ch-top rem-top"><div class="ch-title">';
+    out += '<span class="dot ' + (on ? 'on' : 'off') + '"></span><span class="srv-name">' + esc(name) + '</span>' +
+           verBadgeHtml(r, S && S.latest_agent_versions && S.latest_agent_versions.remote) + '</div>';
+    var updBtn = "";
+    if(appUpgs.length){
+      var allTitle = "Atualizar todos os " + appUpgs.length + " app(s) com atualização disponível em " + name + ": " + appUpgs.map(function(u){ return u.name; }).join(", ") +
+        ((canEdit && on) ? " — clique para atualizar todos" : "");
+      updBtn = (canEdit && on)
+        ? '<button type="button" class="rem-upd" data-upall="1" data-uremote="' + esc(r.nas_id) + '" data-uname="' + esc(name) + '" data-uapps="' + esc(JSON.stringify(appUpgs.map(function(u){ return {name: u.name, custom: !!(u.custom_app || u.image_updates_available), version: u.version || "", latest: u.latest_version || ""}; }))) + '"' +
+          ' title="' + esc(allTitle) + '" aria-label="' + esc(allTitle) + '">↑ Atualizar (' + appUpgs.length + ')</button>'
+        : '<span class="rem-upd" title="' + esc(allTitle) + '">↑ Atualizar (' + appUpgs.length + ')</span>';
+    }
+    out += '<span class="remote-badge">Remoto</span>';
+    out += '<div class="ch-badges">' +
+           remoteErrBadge(m) +
+           updBtn +
+           ((canEdit && on) ? '<button type="button" class="reboot" data-reboot-remote="' + esc(r.nas_id) + '" data-name="' + esc(name) + '" title="Reiniciar este NAS remoto (requer login)">↻ Reiniciar</button>' : '') +
+           '</div></div>';
+    out += '<div class="ch-sub"><div class="ch-sub-left"><span class="ip-txt">' + esc(r.nas_id) + '</span>' +
+           (m && m.hostname ? '<span>· ' + esc(m.hostname) + '</span>' : '') +
+           (canEdit && r.remote_ip ? '<span>· origem ' + esc(r.remote_ip) + '</span>' : '') +
+           '<span class="remote-age' + (on ? '' : ' stale') + '">· ' + (on ? 'online' : 'offline') + ' · último envio ' + esc(remoteAgeTxt(r.last_seen_sec)) + '</span></div>' +
+           (r.last_seen_brt ? '<span class="rb">' + esc(r.last_seen_brt) + '</span>' : '') + '</div>';
+    out += '<div class="ch-perf"><div class="perf">' + pHtml + '</div></div></div>';
+    // v1.0.2: faixa "Atualização disponível" removida; os apps aparecem no modal do botão "↑ Atualizar (N)"
+
+    if(r.last_command) out += remoteCmdBannerHtml(r.last_command);
+    if(!on) out += '<div class="empty">Sem envio do agente remoto ' + esc(remoteAgeTxt(r.last_seen_sec)) + ' (limite: 60 s).</div>';
+    out += remotePortsHtml(r);
+    out += '</div>';
+    return out;
+  }
+  function renderRemote(){
+    var list = (S && Array.isArray(S.remote_nas)) ? S.remote_nas : [];
+    var sec = $("sectRemote"), grid = $("gridRemote");
+    if(!sec || !grid) return;
+    sec.classList.toggle("hidden", !list.length);
+    grid.classList.toggle("hidden", !list.length);
+    if(!list.length){ grid.innerHTML = ""; return; }
+    grid.innerHTML = list.map(remoteCardHtml).join("");
+  }
+
+  function raCopy(text, okMsg){
+    if(!text) return;
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(function(){ toast(okMsg); }, function(){ toast("Não foi possível copiar."); });
+    } else { toast("Não foi possível copiar."); }
+  }
+  function raLoadConfig(){
+    if(!AUTH.authenticated) return;
+    $("raList").textContent = "Carregando…";
+    $("raToken").type = "password"; $("raTokShow").textContent = "Mostrar";
+    api("/api/remote/config", null, 10000).then(function(j){
+      if(!j || !j.ok){ $("raList").textContent = (j && j.error) || "Não foi possível carregar os agentes remotos."; return; }
+      $("raUrl").value = j.push_url || "";
+      $("raToken").value = j.token || "";
+      var ag = j.agents || [];
+      if(!ag.length){ $("raList").innerHTML = "Nenhum NAS remoto enviou dados ainda."; return; }
+      $("raList").innerHTML = "<div>NAS remotos cadastrados:</div>" + ag.map(function(a){
+        return '<div><span class="' + (a.online ? 'ok' : 'bad') + '">●</span> <b>' + esc(a.nas_name) + '</b> (' + esc(a.nas_id) + ')' + (a.site ? ' · ' + esc(a.site) : '') +
+          ' · ' + (a.online ? 'online' : 'offline') + ' · último envio ' + esc(remoteAgeTxt(a.last_seen_sec)) + '</div>';
+      }).join("");
+    }).catch(function(){ $("raList").textContent = "Falha de conexão."; });
+  }
+  (function(){
+    if(!$("raBox")) return;
+    $("raUrlCopy").addEventListener("click", function(){ raCopy($("raUrl").value, "URL de envio copiada."); });
+    $("raTokCopy").addEventListener("click", function(){ raCopy($("raToken").value, "Token copiado."); });
+    $("raTokShow").addEventListener("click", function(){
+      var i = $("raToken"), show = i.type === "password";
+      i.type = show ? "text" : "password";
+      $("raTokShow").textContent = show ? "Ocultar" : "Mostrar";
+    });
+    $("raTokRotate").addEventListener("click", function(){
+      if(!AUTH.authenticated) return;
+      if(!window.confirm("Gerar um novo token? Os agentes remotos que usam o token atual vão parar de enviar até receberem o novo token.")) return;
+      var b = $("raTokRotate"); b.disabled = true;
+      api("/api/remote/token/rotate", {}, 10000).then(function(j){
+        if(j && j.ok && j.token){ $("raToken").value = j.token; toast("Novo token gerado. Atualize os agentes remotos."); }
+        else toast((j && j.error) || "Não foi possível gerar o novo token.");
+      }).catch(function(){ toast("Falha de conexão."); }).finally(function(){ b.disabled = false; });
+    });
+    $("gridRemote").addEventListener("click", function(ev){
+      var rs = ev.target.closest ? ev.target.closest("button.rem-rescan[data-remote-rescan]") : null;
+      if(rs){
+        if(!AUTH.authenticated) return;
+        ev.preventDefault();
+        var rid = rs.getAttribute("data-remote-rescan");
+        rs.disabled = true;
+        api("/api/remote/rescan", {remote_id: rid}, 15000).then(function(j){
+          if(j && j.ok){
+            toast(j.message || "Atualização solicitada ao agente remoto.");
+            load();
+            scheduleRemoteCmdRefresh();
+          } else {
+            toast((j && j.error) || "Não foi possível solicitar atualização.");
+          }
+        }).catch(function(){ toast("Falha de conexão."); }).finally(function(){ rs.disabled = false; });
+        return;
+      }
+      var b = ev.target.closest ? ev.target.closest("button[data-remote-del]") : null;
+      if(!b || !AUTH.authenticated) return;
+      var id = b.getAttribute("data-remote-del");
+      if(!window.confirm("Remover o NAS remoto \"" + b.getAttribute("data-name") + "\" do monitor? Se o agente voltar a enviar, ele reaparece.")) return;
+      api("/api/remote/delete", {nas_id: id}, 10000).then(function(j){
+        toast(j && j.ok ? "NAS remoto removido." : ((j && j.error) || "Não foi possível remover."));
+        load();
+      }).catch(function(){ toast("Falha de conexão."); });
+    });
+    $("btnCfg").addEventListener("click", function(){ setTimeout(raLoadConfig, 50); });
+  })();
+
+})();
+</script>
+<script>
+/* ===== BSL-21: fundo animado de circuitos (PCB) ===== */
+(function(){
+  "use strict";
+  var cv = document.getElementById("circuit-bg");
+  if(!cv || !cv.getContext) return;
+  var ctx = cv.getContext("2d");
+  if(!ctx) return;
+
+
+  var W = 0, H = 0, dpr = 1, STEP = 42;
+  var traces = [], nodes = [], pulses = [], corners = [];
+  var baseLayer = document.createElement("canvas");
+  var bctx = baseLayer.getContext("2d");
+  var raf = 0, lastT = 0, running = false, resizeT = null;
+  var PULSE_COLORS = ["#38bdf8", "#60a5fa", "#34d399"];
+  var PULSE_RGB = [[56,189,248],[96,165,250],[52,211,153]];
+
+  function mulberry32(a){
+    return function(){
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  var rnd = Math.random;
+
+  // 8 direções: E, SE, S, SW, W, NW, N, NE
+  var DX = [1, 1, 0,-1,-1,-1, 0, 1];
+  var DY = [0, 1, 1, 1, 0,-1,-1,-1];
+
+  function build(){
+    var cols = Math.ceil(W / STEP) + 2, rows = Math.ceil(H / STEP) + 2;
+    var ox = (W - (cols - 2) * STEP) / 2, oy = (H - (rows - 2) * STEP) / 2;
+    rnd = mulberry32((cols * 73856093) ^ (rows * 19349663));
+    var occ = [], i, j;
+    for(i = 0; i < cols; i++){ occ.push(new Uint8Array(rows)); }
+    function free(x, y){ return x >= 0 && y >= 0 && x < cols && y < rows && !occ[x][y]; }
+    function px(x){ return ox + (x - 1) * STEP; }
+    function py(y){ return oy + (y - 1) * STEP; }
+
+    traces = []; nodes = [];
+    var nodeMap = {};
+    function addNode(x, y, big){
+      var k = x + "," + y;
+      if(nodeMap[k]){ if(big) nodeMap[k].r = Math.max(nodeMap[k].r, 3.2); return nodeMap[k]; }
+      var n = {x: px(x), y: py(y), r: big ? 3.2 : 2.3, flash: 0, ci: 0};
+      nodeMap[k] = n; nodes.push(n); return n;
+    }
+
+    var target = Math.round(cols * rows * 0.085);
+    var attempts = 0;
+    while(traces.length < target && attempts < target * 12){
+      attempts++;
+      var sx = Math.floor(rnd() * cols), sy = Math.floor(rnd() * rows);
+      if(!free(sx, sy)) continue;
+      var dir = Math.floor(rnd() * 8);
+      if(rnd() < 0.55) dir = (dir & ~1); // prefere começar ortogonal
+      var pts = [[sx, sy]], cells = [[sx, sy]];
+      occ[sx][sy] = 1;
+      var cx = sx, cy = sy;
+      var segs = 2 + Math.floor(rnd() * 5);
+      for(var s = 0; s < segs; s++){
+        var diag = (dir & 1) === 1;
+        var maxLen = diag ? 3 : 7;
+        var len = 1 + Math.floor(rnd() * maxLen);
+        var moved = 0;
+        for(var k = 0; k < len; k++){
+          var nx = cx + DX[dir], ny = cy + DY[dir];
+          if(!free(nx, ny)) break;
+          // evita "encostar" em trilhas paralelas vizinhas (mantém respiro)
+          var side1x = nx + DX[(dir + 2) & 7], side1y = ny + DY[(dir + 2) & 7];
+          var side2x = nx + DX[(dir + 6) & 7], side2y = ny + DY[(dir + 6) & 7];
+          if(s > 0 || k > 0){
+            if((side1x >= 0 && side1y >= 0 && side1x < cols && side1y < rows && occ[side1x][side1y] && rnd() < 0.5) ||
+               (side2x >= 0 && side2y >= 0 && side2x < cols && side2y < rows && occ[side2x][side2y] && rnd() < 0.5)) break;
+          }
+          cx = nx; cy = ny; occ[cx][cy] = 1; cells.push([cx, cy]); moved++;
+        }
+        if(moved > 0) pts.push([cx, cy]);
+        if(moved < len) break; // bloqueado
+        // dobra: 45° (±1) ou 90° (±2)
+        var turn;
+        var r = rnd();
+        if(r < 0.42) turn = 1; else if(r < 0.84) turn = -1; else if(r < 0.92) turn = 2; else turn = -2;
+        var nd = (dir + turn + 8) & 7;
+        // valida próximo passo na nova direção; tenta alternativas
+        var tried = [nd, (dir - turn + 8) & 7, (dir + 2) & 7, (dir - 2 + 8) & 7];
+        var ok = false;
+        for(var t = 0; t < tried.length; t++){
+          var d2 = tried[t];
+          if(free(cx + DX[d2], cy + DY[d2])){ dir = d2; ok = true; break; }
+        }
+        if(!ok) break;
+      }
+      if(pts.length < 2){ for(var c = 0; c < cells.length; c++) occ[cells[c][0]][cells[c][1]] = 0; continue; }
+      var P = [], total = 0;
+      for(var p = 0; p < pts.length; p++) P.push([px(pts[p][0]), py(pts[p][1])]);
+      var cum = [0];
+      for(var q = 1; q < P.length; q++){
+        total += Math.hypot(P[q][0] - P[q - 1][0], P[q][1] - P[q - 1][1]);
+        cum.push(total);
+      }
+      var a = pts[0], b = pts[pts.length - 1];
+      var tr = {
+        P: P, cum: cum, len: total,
+        ci: rnd() < 0.5 ? 0 : 1,
+        start: addNode(a[0], a[1], rnd() < 0.25),
+        end: addNode(b[0], b[1], rnd() < 0.25)
+      };
+      var RP = P.slice().reverse(), rcum = [0], rt = 0;
+      for(var rq = 1; rq < RP.length; rq++){
+        rt += Math.hypot(RP[rq][0] - RP[rq - 1][0], RP[rq][1] - RP[rq - 1][1]);
+        rcum.push(rt);
+      }
+      tr.revView = {P: RP, cum: rcum, len: rt, ci: tr.ci, start: tr.end, end: tr.start};
+      traces.push(tr);
+    }
+  }
+
+  function drawBase(){
+    baseLayer.width = Math.round(W * dpr); baseLayer.height = Math.round(H * dpr);
+    bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    bctx.clearRect(0, 0, W, H);
+    bctx.lineWidth = 1.2; bctx.lineJoin = "round"; bctx.lineCap = "round";
+    for(var pass = 0; pass < 2; pass++){
+      bctx.strokeStyle = pass === 0 ? "rgba(56,189,248,0.14)" : "rgba(99,102,241,0.11)";
+      bctx.beginPath();
+      for(var i = 0; i < traces.length; i++){
+        var tr = traces[i];
+        if(tr.ci !== pass) continue;
+        bctx.moveTo(tr.P[0][0], tr.P[0][1]);
+        for(var j = 1; j < tr.P.length; j++) bctx.lineTo(tr.P[j][0], tr.P[j][1]);
+      }
+      bctx.stroke();
+    }
+    // pads / nós
+    for(var n = 0; n < nodes.length; n++){
+      var nd = nodes[n];
+      bctx.beginPath();
+      bctx.arc(nd.x, nd.y, nd.r, 0, Math.PI * 2);
+      bctx.fillStyle = "rgba(6,10,20,0.9)";
+      bctx.fill();
+      bctx.lineWidth = 1;
+      bctx.strokeStyle = "rgba(125,211,252,0.38)";
+      bctx.stroke();
+    }
+  }
+
+  function posAt(tr, d){
+    var cum = tr.cum, P = tr.P;
+    if(d <= 0) return P[0];
+    if(d >= tr.len) return P[P.length - 1];
+    var i = 1;
+    while(i < cum.length - 1 && cum[i] < d) i++;
+    var seg = cum[i] - cum[i - 1] || 1, f = (d - cum[i - 1]) / seg;
+    return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * f, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * f];
+  }
+
+  function spawn(p, initial){
+    var idx = Math.floor(rnd() * traces.length);
+    var tr = traces[idx];
+    var base = tr;
+    if(rnd() < 0.5){
+      // sentido inverso: usa a trilha com os pontos invertidos uma unica vez
+      p.tr = tr.revView; p.rev = true;
+    } else {
+      p.tr = tr; p.rev = false;
+    }
+    p.ci = Math.floor(rnd() * PULSE_COLORS.length);
+    p.speed = 60 + rnd() * 70;
+    p.tail = 70 + rnd() * 50;
+    p.lastSeg = -1;
+    p.d = initial ? rnd() * tr.len : 0;
+    p.wait = initial ? 0 : rnd() * 1.2;
+    if(!initial){ var sn = p.rev ? base.end : base.start; sn.flash = 0.8; sn.ci = p.ci; }
+  }
+
+  function initPulses(){
+    pulses = [];
+    if(!traces.length) return;
+    var count = Math.max(10, Math.min(32, Math.round(W * H / 46000)));
+    for(var i = 0; i < count; i++){ var p = {}; spawn(p, true); pulses.push(p); }
+  }
+
+  function segIndex(tr, d){
+    var cum = tr.cum, i = 1;
+    while(i < cum.length - 1 && cum[i] <= d) i++;
+    return i;
+  }
+
+  function pointOn(tr, sdist){
+    var cum = tr.cum, P = tr.P;
+    if(sdist <= 0) return {x: P[0][0], y: P[0][1]};
+    if(sdist >= tr.len) return {x: P[P.length - 1][0], y: P[P.length - 1][1]};
+    var i = 1;
+    while(i < cum.length - 1 && cum[i] < sdist) i++;
+    var seg = cum[i] - cum[i - 1] || 1, f = (sdist - cum[i - 1]) / seg;
+    return {x: P[i - 1][0] + (P[i][0] - P[i - 1][0]) * f, y: P[i - 1][1] + (P[i][1] - P[i - 1][1]) * f};
+  }
+
+  // quebra o intervalo [s0, s1] da trilha em sub-segmentos retos exatos
+  function slicePieces(tr, s0, s1){
+    var cum = tr.cum, out = [];
+    if(s1 - s0 < 0.01) return out;
+    var i = 1;
+    while(i < cum.length - 1 && cum[i] <= s0) i++;
+    var cur = s0;
+    while(cur < s1 - 0.001 && i < cum.length){
+      var end = Math.min(s1, cum[i]);
+      if(end > cur + 0.001){
+        out.push({a: pointOn(tr, cur), b: pointOn(tr, end), s0: cur, s1: end});
+      }
+      cur = end;
+      i++;
+    }
+    return out;
+  }
+
+  function drawPulse(p){
+    var tr = p.tr;
+    var tailLen = p.tail;
+    var d = Math.min(p.d, tr.len);
+    var tailStart = d - tailLen;
+    var s0 = Math.max(0, tailStart), s1 = d;
+    var pieces = slicePieces(tr, s0, s1);
+    var rgb = PULSE_RGB[p.ci];
+    var fadeIn = Math.min(1, d / 24), fadeOut = Math.min(1, (tr.len - d) / 24 + 0.2);
+    var alpha = Math.max(0, Math.min(fadeIn, fadeOut));
+    var denom = tailLen || 1;
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    for(var pass = 0; pass < 2; pass++){
+      ctx.lineWidth = pass === 0 ? 4 : 2;
+      var peak = pass === 0 ? 0.22 : 0.95;
+      for(var k = 0; k < pieces.length; k++){
+        var pc = pieces[k];
+        if(Math.abs(pc.b.x - pc.a.x) < 0.001 && Math.abs(pc.b.y - pc.a.y) < 0.001) continue;
+        var t0 = Math.max(0, Math.min(1, (pc.s0 - tailStart) / denom));
+        var t1 = Math.max(0, Math.min(1, (pc.s1 - tailStart) / denom));
+        var g = ctx.createLinearGradient(pc.a.x, pc.a.y, pc.b.x, pc.b.y);
+        g.addColorStop(0, "rgba(" + rgb.join(",") + "," + (peak * t0 * t0 * alpha).toFixed(3) + ")");
+        g.addColorStop(1, "rgba(" + rgb.join(",") + "," + (peak * t1 * t1 * alpha).toFixed(3) + ")");
+        ctx.strokeStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(pc.a.x, pc.a.y);
+        ctx.lineTo(pc.b.x, pc.b.y);
+        ctx.stroke();
+      }
+    }
+    var hp = pointOn(tr, d);
+    ctx.save();
+    var halo = ctx.createRadialGradient(hp.x, hp.y, 0, hp.x, hp.y, 6);
+    halo.addColorStop(0, "rgba(" + rgb.join(",") + "," + (0.75 * alpha).toFixed(3) + ")");
+    halo.addColorStop(1, "rgba(" + rgb.join(",") + ",0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(hp.x, hp.y, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 8;
+    ctx.shadowColor = PULSE_COLORS[p.ci];
+    ctx.fillStyle = "rgba(224,242,254," + (0.98 * alpha).toFixed(3) + ")";
+    ctx.beginPath();
+    ctx.arc(hp.x, hp.y, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawFlashes(){
+    for(var n = 0; n < nodes.length; n++){
+      var nd = nodes[n];
+      if(nd.flash <= 0.01) continue;
+      var rgb = PULSE_RGB[nd.ci] || PULSE_RGB[0];
+      var f = nd.flash;
+      ctx.save();
+      ctx.shadowBlur = 18 * f;
+      ctx.shadowColor = PULSE_COLORS[nd.ci] || PULSE_COLORS[0];
+      ctx.beginPath();
+      ctx.arc(nd.x, nd.y, nd.r + 1.2, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(" + rgb.join(",") + "," + (0.85 * f).toFixed(3) + ")";
+      ctx.fill();
+      ctx.shadowBlur = 6;
+      ctx.beginPath();
+      ctx.arc(nd.x, nd.y, Math.max(1, nd.r - 0.8), 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(240,249,255," + (0.9 * f).toFixed(3) + ")";
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(nd.x, nd.y, nd.r + 3 + 8 * (1 - f), 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(" + rgb.join(",") + "," + (0.6 * f).toFixed(3) + ")";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.restore();
+    }
+    for(var c = 0; c < corners.length; c++){
+      var co = corners[c];
+      if(co.flash <= 0.01) continue;
+      var crgb = PULSE_RGB[co.ci] || PULSE_RGB[0];
+      ctx.save();
+      ctx.shadowBlur = 12 * co.flash;
+      ctx.shadowColor = PULSE_COLORS[co.ci] || PULSE_COLORS[0];
+      ctx.beginPath();
+      ctx.arc(co.x, co.y, 2.2, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(" + crgb.join(",") + "," + (0.8 * co.flash).toFixed(3) + ")";
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function renderStatic(){
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.drawImage(baseLayer, 0, 0, W, H);
+  }
+
+  function frame(t){
+    raf = 0;
+    if(!running) return;
+    var dt = lastT ? Math.min(0.05, (t - lastT) / 1000) : 0.016;
+    lastT = t;
+    renderStatic();
+    ctx.lineJoin = "round"; ctx.lineCap = "round";
+    for(var i = 0; i < pulses.length; i++){
+      var p = pulses[i];
+      if(p.wait > 0){ p.wait -= dt; continue; }
+      p.d += p.speed * dt;
+      if(p.d >= p.tr.len){
+        var endNode = p.tr.end;
+        endNode.flash = 1; endNode.ci = p.ci;
+        spawn(p, false);
+        continue;
+      }
+      var si = segIndex(p.tr, p.d);
+      if(p.lastSeg === -1) p.lastSeg = si;
+      else if(si !== p.lastSeg){
+        // passou por uma dobra: brilho rápido no vértice
+        var vi = si - 1;
+        if(vi > 0 && vi < p.tr.P.length - 1){
+          corners.push({x: p.tr.P[vi][0], y: p.tr.P[vi][1], flash: 0.9, ci: p.ci});
+          if(corners.length > 80) corners.shift();
+        }
+        p.lastSeg = si;
+      }
+      drawPulse(p);
+    }
+    for(var n = 0; n < nodes.length; n++){
+      if(nodes[n].flash > 0) nodes[n].flash = Math.max(0, nodes[n].flash - dt * 1.4);
+    }
+    for(var c = corners.length - 1; c >= 0; c--){
+      corners[c].flash -= dt * 1.8;
+      if(corners[c].flash <= 0) corners.splice(c, 1);
+    }
+    drawFlashes();
+    raf = requestAnimationFrame(frame);
+  }
+
+  function start(){
+    if(document.hidden || running) return;
+    running = true; lastT = 0;
+    raf = requestAnimationFrame(frame);
+  }
+  function stop(){
+    running = false;
+    if(raf){ cancelAnimationFrame(raf); raf = 0; }
+  }
+
+  function resize(){
+    W = window.innerWidth || document.documentElement.clientWidth;
+    H = window.innerHeight || document.documentElement.clientHeight;
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    STEP = W < 600 ? 36 : 42;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    build();
+    drawBase();
+    initPulses();
+    renderStatic();
+  }
+
+  window.addEventListener("resize", function(){
+    if(resizeT) clearTimeout(resizeT);
+    resizeT = setTimeout(function(){ resizeT = null; resize(); }, 180);
+  });
+  document.addEventListener("visibilitychange", function(){
+    if(document.hidden) stop(); else start();
+  });
+
+
+  (function(){
+    var sel = $("langSelect");
+    var lang = detectLang();
+    if(sel){ sel.value = lang; sel.addEventListener("change", function(){
+      try{ localStorage.setItem("monitor_nas_lang", sel.value); }catch(e){}
+      loadI18n(sel.value);
+    }); }
+    loadI18n(lang);
+    var sw = $("viewSwitch");
+    if(sw){
+      sw.addEventListener("click", function(ev){
+        var b = ev.target.closest ? ev.target.closest("button[data-view]") : null;
+        if(!b || !AUTH.authenticated) return;
+        setPluginView(b.getAttribute("data-view"));
+      });
+    }
+    var menu = $("btnPluginsMenu"), drop = $("pluginDrop");
+    if(menu && drop){
+      menu.addEventListener("click", function(){ drop.classList.toggle("hidden"); });
+      drop.addEventListener("click", function(ev){
+        var b = ev.target.closest ? ev.target.closest("button[data-view]") : null;
+        if(!b) return;
+        drop.classList.add("hidden");
+        setPluginView(b.getAttribute("data-view"));
+      });
+    }
+  })();
+
+  window.MonitorNAS = {
+    $: $, esc: esc, api: api, toast: toast, t: t,
+    getAuth: function(){ return AUTH; },
+    NAS_COLOR_SCHEMES: NAS_COLOR_SCHEMES,
+    nasColorKey: nasColorKey,
+    nasColorIndex: nasColorIndex,
+    nasColorAttr: nasColorAttr
+  };
+
+  resize();
+  start();
+})();
+</script>
+</body>
+</html>

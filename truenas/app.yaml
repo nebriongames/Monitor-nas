@@ -1,0 +1,21 @@
+app_version: "1.1.0"
+capabilities: []
+categories:
+  - monitoring
+description: Monitor NAS — painel de servidores, agentes LAN/remotos e plugins
+home: https://github.com/nebriongames/Monitor-nas
+host_mounts:
+  - /sys
+icon: https://raw.githubusercontent.com/nebriongames/Monitor-nas/main/assets/icon.png
+keywords:
+  - nas
+  - monitoring
+  - truenas
+lib_version: 2.0.0
+name: monitor-nas
+screenshots: []
+sources:
+  - https://github.com/nebriongames/Monitor-nas
+title: Monitor NAS
+train: community
+version: 1.1.0

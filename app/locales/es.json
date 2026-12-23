@@ -1,0 +1,59 @@
+{
+  "nav": {
+    "servers": "Servidores y Red",
+    "pdf": "Diagnóstico PDF",
+    "settings": "Configuración",
+    "scan": "Escanear ahora",
+    "logout": "Salir",
+    "logoutTitle": "Cerrar sesión",
+    "login": "Entrar",
+    "readonly": "Solo lectura",
+    "plugins": "Plugins",
+    "language": "Idioma"
+  },
+  "stats": {
+    "hosts": "Dispositivos activos",
+    "ports": "Puertos abiertos",
+    "last": "Última verificación",
+    "next": "Próxima verificación"
+  },
+  "search": {
+    "placeholder": "Buscar por IP, puerto, protocolo o servicio…"
+  },
+  "login": {
+    "title": "Acceso administrativo",
+    "user": "Usuario",
+    "pass": "Contraseña",
+    "hint": "Entre para habilitar el escaneo manual, la configuración, las ediciones y el informe de diagnóstico."
+  },
+  "reboot": {
+    "title": "Reiniciar NAS",
+    "confirm": "Confirmar reinicio",
+    "warn": "Todos los servicios de este NAS quedarán fuera de línea durante el reinicio."
+  },
+  "upgrade": {
+    "title": "Actualizar app de TrueNAS",
+    "confirm": "Confirmar actualización"
+  },
+  "common": {
+    "cancel": "Cancelar",
+    "save": "Guardar",
+    "close": "Cerrar",
+    "loading": "Cargando…",
+    "error": "Error"
+  },
+  "status": {
+    "online": "En línea",
+    "offline": "Fuera de línea",
+    "ok": "OK",
+    "alert": "Alerta"
+  },
+  "storj": {
+    "title": "Cuentas Storj",
+    "refresh": "Actualizar",
+    "nodes": "Nodos"
+  },
+  "plugins": {
+    "overflow": "Plugins"
+  }
+}

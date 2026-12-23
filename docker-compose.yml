@@ -1,0 +1,72 @@
+# Exemplos dos três modos. Ajuste DATA_DIR, IPs e tokens no seu ambiente.
+# Nunca grave senhas ou API keys neste arquivo versionado.
+
+services:
+  monitor-host:
+    image: monitor-nas:local
+    build: .
+    container_name: monitor-nas-host
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      MODE: host
+      DATA_DIR: /data
+      PORT: "9184"
+      NODE_IP: "10.0.0.10"
+      DEFAULT_LANGUAGE: pt-BR
+      MAX_PLUGIN_TABS: "4"
+      ENABLE_STORJ_PLUGIN: "true"
+      TRUENAS_VERIFY_SSL: "false"
+      TZ: America/Sao_Paulo
+      ADMIN_USER: admin
+      # ADMIN_PASSWORD: defina no ambiente, nunca no repositório
+    volumes:
+      - ./data-host:/data
+      - /sys:/sys:ro
+      - /proc:/host/proc:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+  monitor-peer:
+    image: monitor-nas:local
+    build: .
+    container_name: monitor-nas-peer
+    network_mode: host
+    restart: unless-stopped
+    profiles: ["peer"]
+    environment:
+      MODE: peer
+      DATA_DIR: /data
+      PORT: "9384"
+      NODE_ID: nas-peer
+      NODE_NAME: NAS-PEER
+      NODE_IP: "10.0.0.11"
+      TRUENAS_URL: https://127.0.0.1
+      TRUENAS_VERIFY_SSL: "false"
+      # API_KEY: opcional; necessária para pools, apps e reboot
+    volumes:
+      - ./data-peer:/data
+      - /sys:/sys:ro
+
+  monitor-externo:
+    image: monitor-nas:local
+    build: .
+    container_name: monitor-nas-externo
+    network_mode: host
+    restart: unless-stopped
+    profiles: ["externo"]
+    environment:
+      MODE: externo
+      DATA_DIR: /data
+      PORT: "9384"
+      NODE_ID: nas-externo
+      NODE_NAME: NAS-EXTERNO
+      SITE_LABEL: Externo
+      PUSH_URL: https://monitor.example.com/api/remote/push
+      # AGENT_TOKEN: copie do painel do host
+      PUSH_INTERVAL: "60"
+      TRUENAS_URL: https://127.0.0.1
+      TRUENAS_VERIFY_SSL: "false"
+      # API_KEY: necessária para reboot e upgrade remotos
+    volumes:
+      - ./data-externo:/data
+      - /sys:/sys:ro

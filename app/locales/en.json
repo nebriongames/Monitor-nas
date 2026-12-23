@@ -1,0 +1,59 @@
+{
+  "nav": {
+    "servers": "Servers and Network",
+    "pdf": "PDF Diagnostics",
+    "settings": "Settings",
+    "scan": "Scan now",
+    "logout": "Sign out",
+    "logoutTitle": "End session",
+    "login": "Sign in",
+    "readonly": "Read only",
+    "plugins": "Plugins",
+    "language": "Language"
+  },
+  "stats": {
+    "hosts": "Active devices",
+    "ports": "Open ports",
+    "last": "Last check",
+    "next": "Next check"
+  },
+  "search": {
+    "placeholder": "Search by IP, port, protocol or service…"
+  },
+  "login": {
+    "title": "Administrator access",
+    "user": "Username",
+    "pass": "Password",
+    "hint": "Sign in to unlock manual scans, settings, edits and the diagnostic report."
+  },
+  "reboot": {
+    "title": "Reboot NAS",
+    "confirm": "Confirm reboot",
+    "warn": "All services on this NAS will go offline during the reboot."
+  },
+  "upgrade": {
+    "title": "Upgrade TrueNAS app",
+    "confirm": "Confirm upgrade"
+  },
+  "common": {
+    "cancel": "Cancel",
+    "save": "Save",
+    "close": "Close",
+    "loading": "Loading…",
+    "error": "Error"
+  },
+  "status": {
+    "online": "Online",
+    "offline": "Offline",
+    "ok": "OK",
+    "alert": "Alert"
+  },
+  "storj": {
+    "title": "Storj accounts",
+    "refresh": "Refresh",
+    "nodes": "Nodes"
+  },
+  "plugins": {
+    "overflow": "Plugins"
+  }
+}
