@@ -67,5 +67,51 @@
     "mapHint": "Opcional. Sem escolha, o servidor usa a rotação automática dos 10 esquemas.",
     "mapEmpty": "Nenhum servidor dedicado visível ainda.",
     "auto": "Automático"
+  },
+  "home": {
+    "dedicated": "Servidores com faixa dedicada",
+    "others": "Outros dispositivos da rede",
+    "scanning": "Verificando a rede…",
+    "autoScan": "Verificação automática a cada",
+    "subnets": "sub-redes",
+    "dockerOff": "indisponível",
+    "inProgress": "em andamento",
+    "scanningBtn": "Escaneando…",
+    "noRange": "Nenhuma faixa configurada.",
+    "dedSearch": "Nenhum servidor dedicado ativo corresponde à busca.",
+    "dedInactive": "Nenhum servidor dedicado ativo no momento.",
+    "firstScan": "Primeira verificação em andamento…",
+    "otherSearch": "Nenhum outro dispositivo corresponde à busca.",
+    "noOthers": "Nenhum outro dispositivo ativo encontrado.",
+    "serverTime": "Hora do servidor",
+    "localRead": "leitura local TCP/UDP",
+    "noPorts": "Nenhuma porta aberta encontrada nas portas verificadas.",
+    "noReply": "Sem resposta na última verificação.",
+    "port": "porta",
+    "ports": "portas",
+    "portTitle": "Porta",
+    "discovering": "Descobrindo IPs",
+    "active": "ativos"
+  },
+  "device": {
+    "router": "Roteador",
+    "ap": "Ponto de acesso",
+    "pc": "PC",
+    "phone": "Celular",
+    "tv": "TV",
+    "printer": "Impressora",
+    "camera": "Câmera",
+    "iot": "IoT",
+    "console": "Console",
+    "unknown": "Dispositivo",
+    "vendor": "Fabricante",
+    "unknownVendor": "Desconhecido"
+  },
+  "src": {
+    "manual": "manual",
+    "title": "título",
+    "banner": "banner",
+    "default": "padrão",
+    "server": "servidor"
   }
 }

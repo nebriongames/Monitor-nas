@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Monitor NAS</title>
+<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
 <style>
 :root{
   --bg:#060a14;--card:#0e1729;--card2:#111d35;--line:#1d2b47;--line2:#273859;
@@ -512,6 +513,12 @@ ul.up-list.chk li::before{content:none}
 .up-opt .up-ver{margin-left:auto;font-size:11px;color:#94a3b8;white-space:nowrap}
 .up-opt .up-tag{font-size:10px;padding:0 6px;border-radius:999px;border:1px solid rgba(148,163,184,.3);color:#94a3b8}
 .upok:disabled,#upOk:disabled{opacity:.5;cursor:not-allowed}
+#circuit-bg{
+  position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;display:block;
+}
+body > header{z-index:20}
+body > main.wrap, body > #pluginMount{position:relative;z-index:1}
+body > dialog{z-index:100}
 </style>
 </head>
 <body>
@@ -532,7 +539,7 @@ ul.up-list.chk li::before{content:none}
 <div class="top-center"><div class="view-switch hidden" id="viewSwitch" role="tablist" aria-label="Alternar painel">
   <button type="button" role="tab" data-view="monitor" class="on" aria-selected="true">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M6 6.5h.01M6 17.5h.01"/></svg>
-    <span data-i18n="nav.servers">Servers e Rede</span>
+    <span data-i18n="nav.servers">Servidores e Rede</span>
   </button>
   <span id="pluginTabs"></span>
   <div class="plugin-more hidden" id="pluginMore">
@@ -588,11 +595,11 @@ ul.up-list.chk li::before{content:none}
     <input type="search" id="q" placeholder="Buscar por IP, porta, protocolo ou serviço…" data-i18n-placeholder="search.placeholder">
   </div>
 
-  <div class="sect" id="sectDed"><span>Servidores com faixa dedicada</span><button type="button" class="inact-toggle hidden" id="inactToggle" aria-expanded="false"></button></div>
+  <div class="sect" id="sectDed"><span data-i18n="home.dedicated">Servidores com faixa dedicada</span><button type="button" class="inact-toggle hidden" id="inactToggle" aria-expanded="false"></button></div>
   <div class="grid" id="gridDed"></div>
   <div class="sect hidden" id="sectRemote"><span>NAS remotos (fora da rede)</span></div>
   <div class="grid hidden" id="gridRemote"></div>
-  <div class="sect" id="sectOther">Outros dispositivos da rede</div>
+  <div class="sect" id="sectOther" data-i18n="home.others">Outros dispositivos da rede</div>
   <div class="grid" id="grid"></div>
   <footer id="foot"></footer>
 </main>
@@ -805,10 +812,24 @@ ul.up-list.chk li::before{content:none}
       if(v && v !== k) el.setAttribute("title", v);
     });
   }
+  function localizeScanText(s){
+    s = String(s == null ? "" : s);
+    if(!s || I18N.lang === "pt-BR") return s;
+    return s
+      .replace(/Descobrindo IPs/g, t("home.discovering", "Descobrindo IPs"))
+      .replace(/ativos/g, t("home.active", "ativos"))
+      .replace(/Verificando a rede…/g, t("home.scanning", "Verificando a rede…"));
+  }
+  function localizePortName(nm){
+    var s = String(nm == null ? "" : nm);
+    var m = /^(Porta|porta)\s+(\d+)$/.exec(s);
+    if(m) return t("home.portTitle", "Porta") + " " + m[2];
+    return s;
+  }
   function loadI18n(lang){
     var q = lang ? ("?lang=" + encodeURIComponent(lang)) : "";
     return api("/api/i18n" + q).then(function(j){
-      if(j && j.strings){ I18N.lang = j.lang || lang || "pt-BR"; I18N.strings = j.strings; applyI18n(); }
+      if(j && j.strings){ I18N.lang = j.lang || lang || "pt-BR"; I18N.strings = j.strings; applyI18n(); if(typeof render === "function") render(); }
     }).catch(function(){});
   }
   function detectLang(){
@@ -1008,8 +1029,8 @@ ul.up-list.chk li::before{content:none}
     var pr = S.progress;
     if(S.scanning || pr.running){
       pb.classList.remove("err"); pb.classList.add("show");
-      $("pgTitle").innerHTML = '<span class="spin"></span>' + esc(pr.phase || "Verificando a rede…");
-      $("pgDetail").textContent = pr.detail || "";
+      $("pgTitle").innerHTML = '<span class="spin"></span>' + esc(localizeScanText(pr.phase || t("home.scanning", "Verificando a rede…")));
+      $("pgDetail").textContent = localizeScanText(pr.detail || "");
       var pct = pr.total > 0 ? Math.min(100, Math.round(pr.done * 100 / pr.total)) : 0;
       $("pgBarWrap").classList.toggle("indet", !(pr.total > 0));
       $("pgBar").style.width = pct + "%";
@@ -1033,7 +1054,7 @@ ul.up-list.chk li::before{content:none}
   }
 
   function srcName(src){
-    return {manual:"manual",titulo:"título",banner:"banner",padrao:"padrão",servidor:"servidor"}[src] || "";
+    return {manual: t("src.manual", "manual"), titulo: t("src.title", "título"), banner: t("src.banner", "banner"), padrao: t("src.default", "padrão"), servidor: t("src.server", "servidor")}[src] || "";
   }
   function protoPill(pp){
     var p = pp.proto || "TCP";
@@ -1276,11 +1297,12 @@ function tempColor(t){
   };
   function devBadgeHtml(h){
     if(!h || h.dedicated || !h.device_type) return "";
-    var t = DEV_ICONS[h.device_type] ? h.device_type : "unknown";
-    var lines = [{x: "Fabricante: " + (h.device_vendor || "Desconhecido")}];
+    var dtype = DEV_ICONS[h.device_type] ? h.device_type : "unknown";
+    var lines = [{x: t("device.vendor", "Fabricante") + ": " + (h.device_vendor || t("device.unknownVendor", "Desconhecido"))}];
     if(h.device_hint) lines.push({x: h.device_hint});
     if(h.mac) lines.push({x: "MAC " + h.mac});
-    return '<span class="dev-badge tip dt-' + t + '"' + tipAttr(h.device_label || "Dispositivo", lines) + '>' + DEV_ICONS[t] + '<span class="dl">' + esc(h.device_label || "Dispositivo") + '</span></span>';
+    var devLabel = t("device." + dtype, h.device_label || t("device.unknown", "Dispositivo"));
+    return '<span class="dev-badge tip dt-' + dtype + '"' + tipAttr(devLabel, lines) + '>' + DEV_ICONS[dtype] + '<span class="dl">' + esc(devLabel) + '</span></span>';
   }
   var SYS_PORTS = {22:1,23:1,53:1,80:1,111:1,123:1,137:1,138:1,139:1,323:1,443:1,445:1,631:1,1900:1,3702:1,5353:1,5357:1,6000:1,6999:1,7465:1};
   var showSysPorts = {};
@@ -1335,7 +1357,7 @@ function tempColor(t){
       !h.online ? (S.last_scan_at ? "offline / sem resposta" : "aguardando verificação") : "",
       h.hostname && h.alias ? ("host: " + h.hostname) : "",
       h.mac ? ("MAC " + h.mac) : "",
-      h.is_local ? "leitura local TCP/UDP" : ""
+      h.is_local ? t("home.localRead", "leitura local TCP/UDP") : ""
     ].filter(Boolean).join(" · ");
 
     var sp = h.dedicated ? splitPorts(shown, h, false) : {app: shown, sys: []};
@@ -1363,7 +1385,7 @@ function tempColor(t){
           : '<span class="upg-cnt tip"' + tipAttr("Atualizações de apps (" + appUpgs.length + ")", appUpgs.map(function(u){ return {x: u.name + (u.custom_app ? " (Custom App)" : "")}; })) + '>↑ ' + appUpgs.length + '</span>')
       : '';
     out += '<div class="ch-badges">' +
-           '<span class="port-cnt"' + (h.dedicated && ports.length !== cntApp ? ' title="' + cntApp + ' porta(s) de apps · ' + (ports.length - cntApp) + ' do sistema"' : '') + '>' + cntApp + ' porta' + (cntApp === 1 ? '' : 's') + '</span>' +
+           '<span class="port-cnt"' + (h.dedicated && ports.length !== cntApp ? ' title="' + cntApp + ' ' + t("home.ports", "portas") + '"' : '') + '>' + cntApp + ' ' + (cntApp === 1 ? t("home.port", "porta") : t("home.ports", "portas")) + '</span>' +
            upgBadge +
            (h.dedicated ? '<span data-errb="' + esc(h.ip) + '">' + errBadgeHtml(h.ip) + '</span>' : '') +
            ((canEdit && h.dedicated && h.online) ? '<button type="button" class="reboot" data-reboot="' + esc(h.ip) + '" data-name="' + esc(dispName) + '" title="Reiniciar este NAS (requer login)">↻ Reiniciar</button>' : '') +
@@ -1385,7 +1407,7 @@ function tempColor(t){
 
     var pStart = out.length;
     if(!visible.length){
-      out += '<div class="empty">' + (shown.length ? (sp.sys.length + ' porta' + (sp.sys.length === 1 ? '' : 's') + ' do sistema oculta' + (sp.sys.length === 1 ? '' : 's') + '.') : (ports.length ? '' : (h.online || !S.last_scan_at ? 'Nenhuma porta aberta encontrada nas portas verificadas.' : 'Sem resposta na última verificação.'))) + '</div>';
+      out += '<div class="empty">' + (shown.length ? (sp.sys.length + ' porta' + (sp.sys.length === 1 ? '' : 's') + ' do sistema oculta' + (sp.sys.length === 1 ? '' : 's') + '.') : (ports.length ? '' : (h.online || !S.last_scan_at ? t("home.noPorts", "Nenhuma porta aberta encontrada nas portas verificadas.") : t("home.noReply", "Sem resposta na última verificação.")))) + '</div>';
     } else {
       out += '<table><tbody>';
       visible.forEach(function(pp){
@@ -1406,7 +1428,7 @@ function tempColor(t){
             ? '<button type="button" class="upg tip" data-usingle="1" data-upgrade="' + esc(pp.app_name) + '" data-uip="' + esc(h.ip) + '" data-uname="' + esc(h.alias || h.hostname || h.ip) + '" data-uport="' + esc(pp.port) + '" data-ucustom="' + (pp.app_custom || pp.image_updates_available ? '1' : '0') + '"' + utip + '>↑</button>'
             : '<span class="upg tip"' + utip + '>↑</span>';
         }
-        out += '<tr' + (sysSet[pp.port + "|" + (pp.proto || "")] ? ' class="sys-row"' : '') + '><td class="p">' + upg + 'porta ' + portTxt + '</td><td class="ico">' + iconHtml(h, pp) + '</td><td>= ' + esc(pp.name) + protoPill(pp) + extra +
+        out += '<tr' + (sysSet[pp.port + "|" + (pp.proto || "")] ? ' class="sys-row"' : '') + '><td class="p">' + upg + t("home.port", "porta") + ' ' + portTxt + '</td><td class="ico">' + iconHtml(h, pp) + '</td><td>= ' + esc(localizePortName(pp.name)) + protoPill(pp) + extra +
                (det.length ? '<div class="meta">' + esc(det.join(" · ")) + '</div>' : '') + '</td>' +
                (canEdit ? '<td style="width:32px;text-align:right;padding-right:10px"><button class="edit" data-port="' + esc(h.ip) + ':' + pp.port + '" title="Editar nome da porta">✎</button></td>' : '') +
                '</tr>';
@@ -1444,18 +1466,18 @@ function tempColor(t){
   function render(){
     if(!S) return;
     var scanning = S.scanning;
-    $("sub").innerHTML = (scanning ? '<span class="spin"></span>Verificando a rede…' :
-      'Verificação automática a cada ' + Math.round((S.interval_sec||3600)/60) + ' min · sub-redes: ' + esc((S.subnets_effective||[]).join(", "))) +
-      (S.docker && S.docker.available ? ' · Docker: ' + S.docker.containers + ' containers' : ' · Docker: indisponível') +
+    $("sub").innerHTML = (scanning ? '<span class="spin"></span>' + esc(t("home.scanning", "Verificando a rede…")) :
+      esc(t("home.autoScan", "Verificação automática a cada")) + " " + Math.round((S.interval_sec||3600)/60) + " min · " + esc(t("home.subnets", "sub-redes")) + ": " + esc((S.subnets_effective||[]).join(", "))) +
+      (S.docker && S.docker.available ? ' · Docker: ' + S.docker.containers + ' containers' : ' · Docker: ' + esc(t("home.dockerOff", "indisponível"))) +
       (S.last_error ? ' · <span class="st-stopped">erro: ' + esc(S.last_error) + '</span>' : '');
     $("sHosts").textContent = S.totals ? S.totals.hosts : "–";
     $("sPorts").textContent = S.totals ? S.totals.ports : "–";
-    $("sLast").textContent = S.last_scan_at ? S.last_scan_at + (S.last_duration_sec != null ? " (" + S.last_duration_sec + "s)" : "") : (scanning ? "em andamento" : "–");
+    $("sLast").textContent = S.last_scan_at ? S.last_scan_at + (S.last_duration_sec != null ? " (" + S.last_duration_sec + "s)" : "") : (scanning ? t("home.inProgress", "em andamento") : "–");
 
     var SCAN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.07 4.93A10 10 0 1 0 22 12"/><path d="M15.54 8.46a5 5 0 1 0 1.46 3.54"/><circle cx="12" cy="12" r="1" fill="currentColor"/><path d="M12 12 19 5"/></svg>';
   var btn = $("btnScan");
     btn.disabled = scanning || (S.manual_cooldown_sec > 0);
-    btn.innerHTML = (scanning ? '<span class="spin"></span>' : SCAN_ICON) + '<span class="scan-lbl">' + (scanning ? 'Escaneando…' : 'Escanear agora') + '</span>';
+    btn.innerHTML = (scanning ? '<span class="spin"></span>' : SCAN_ICON) + '<span class="scan-lbl">' + (scanning ? t("home.scanningBtn", "Escaneando…") : t("nav.scan", "Escanear agora")) + '</span>';
     updateDiagButton();
 
     var q = $("q").value.trim().toLowerCase();
@@ -1470,11 +1492,11 @@ function tempColor(t){
       } else { oth += c; }
     });
     if(dedInactive && SHOW_INACTIVE_DED) ded += dedInactive;
-    var dedEmpty = q ? 'Nenhum servidor dedicado ativo corresponde à busca.' : (nDed && nInactive === nDed ? 'Nenhum servidor dedicado ativo no momento.' : 'Nenhuma faixa configurada.');
+    var dedEmpty = q ? t("home.dedSearch", "Nenhum servidor dedicado ativo corresponde à busca.") : (nDed && nInactive === nDed ? t("home.dedInactive", "Nenhum servidor dedicado ativo no momento.") : t("home.noRange", "Nenhuma faixa configurada."));
     $("gridDed").innerHTML = ded || '<div class="panel">' + dedEmpty + '</div>';
     updateInactiveToggle(nInactive);
-    $("grid").innerHTML = oth || '<div class="panel">' + (!S.last_scan_at ? 'Primeira verificação em andamento…' : (q ? 'Nenhum outro dispositivo corresponde à busca.' : 'Nenhum outro dispositivo ativo encontrado.')) + '</div>';
-    $("foot").textContent = "Hora do servidor: " + (S.server_time || "") + " (America/Sao_Paulo)";
+    $("grid").innerHTML = oth || '<div class="panel">' + (!S.last_scan_at ? t("home.firstScan", "Primeira verificação em andamento…") : (q ? t("home.otherSearch", "Nenhum outro dispositivo corresponde à busca.") : t("home.noOthers", "Nenhum outro dispositivo ativo encontrado."))) + '</div>';
+    $("foot").textContent = t("home.serverTime", "Hora do servidor") + ": " + (S.server_time || "") + " (America/Sao_Paulo)";
     renderRemote();
     updateMonitorVer();
   }
@@ -1878,6 +1900,46 @@ function tempColor(t){
   loadNasColors();
   loadAuth().then(function(){ loadMetrics(); load(); });
 
+  (function(){
+    var sel = $("langSelect");
+    var lang = detectLang();
+    if(sel){ sel.value = lang; sel.addEventListener("change", function(){
+      try{ localStorage.setItem("monitor_nas_lang", sel.value); }catch(e){}
+      loadI18n(sel.value);
+    }); }
+    loadI18n(lang);
+    var sw = $("viewSwitch");
+    if(sw){
+      sw.addEventListener("click", function(ev){
+        var b = ev.target.closest ? ev.target.closest("button[data-view]") : null;
+        if(!b || !AUTH.authenticated) return;
+        setPluginView(b.getAttribute("data-view"));
+      });
+    }
+    var menu = $("btnPluginsMenu"), drop = $("pluginDrop");
+    if(menu && drop){
+      menu.addEventListener("click", function(){ drop.classList.toggle("hidden"); });
+      drop.addEventListener("click", function(ev){
+        var b = ev.target.closest ? ev.target.closest("button[data-view]") : null;
+        if(!b) return;
+        drop.classList.add("hidden");
+        setPluginView(b.getAttribute("data-view"));
+      });
+    }
+  })();
+
+  window.MonitorNAS = {
+    $: $, esc: esc, api: api, toast: toast, t: t,
+    getAuth: function(){ return AUTH; },
+    NAS_COLOR_SCHEMES: NAS_COLOR_SCHEMES,
+    NAS_COLOR_MAP: NAS_COLOR_MAP,
+    nasColorKey: nasColorKey,
+    nasColorIndex: nasColorIndex,
+    nasColorAttr: nasColorAttr,
+    applyNasColorSchemes: applyNasColorSchemes,
+    loadNasColors: loadNasColors
+  };
+
   // Reiniciar NAS (somente logados)
   var rbCtx = null;
   function showRebootInfo(title, text){
@@ -2186,7 +2248,7 @@ function tempColor(t){
             ? '<button type="button" class="upg tip" data-usingle="1" data-upgrade="' + esc(pp.app_name) + '" data-uremote="' + esc(r.nas_id) + '" data-uname="' + esc(r.nas_name || r.nas_id) + '" data-uport="' + esc(pp.port) + '" data-ucustom="' + (pp.app_custom || pp.image_updates_available ? '1' : '0') + '"' + utip + '>↑</button>'
             : '<span class="upg tip"' + utip + '>↑</span>';
         }
-        out += '<tr' + (sysSet[pp.port + "|" + (pp.proto || "")] ? ' class="sys-row"' : '') + '><td class="p">' + upg + 'porta ' + pp.port + '</td><td class="ico">' + iconHtml({ip: ""}, Object.assign({}, pp, {url: null})) + '</td><td>= ' + esc(pp.name) + protoPill(pp) + extra +
+        out += '<tr' + (sysSet[pp.port + "|" + (pp.proto || "")] ? ' class="sys-row"' : '') + '><td class="p">' + upg + t("home.port", "porta") + ' ' + pp.port + '</td><td class="ico">' + iconHtml({ip: ""}, Object.assign({}, pp, {url: null})) + '</td><td>= ' + esc(localizePortName(pp.name)) + protoPill(pp) + extra +
                (det.length ? '<div class="meta">' + esc(det.join(" · ")) + '</div>' : '') + '</td></tr>';
       });
       out += '</tbody></table>';
@@ -2738,47 +2800,6 @@ function tempColor(t){
   document.addEventListener("visibilitychange", function(){
     if(document.hidden) stop(); else start();
   });
-
-
-  (function(){
-    var sel = $("langSelect");
-    var lang = detectLang();
-    if(sel){ sel.value = lang; sel.addEventListener("change", function(){
-      try{ localStorage.setItem("monitor_nas_lang", sel.value); }catch(e){}
-      loadI18n(sel.value);
-    }); }
-    loadI18n(lang);
-    var sw = $("viewSwitch");
-    if(sw){
-      sw.addEventListener("click", function(ev){
-        var b = ev.target.closest ? ev.target.closest("button[data-view]") : null;
-        if(!b || !AUTH.authenticated) return;
-        setPluginView(b.getAttribute("data-view"));
-      });
-    }
-    var menu = $("btnPluginsMenu"), drop = $("pluginDrop");
-    if(menu && drop){
-      menu.addEventListener("click", function(){ drop.classList.toggle("hidden"); });
-      drop.addEventListener("click", function(ev){
-        var b = ev.target.closest ? ev.target.closest("button[data-view]") : null;
-        if(!b) return;
-        drop.classList.add("hidden");
-        setPluginView(b.getAttribute("data-view"));
-      });
-    }
-  })();
-
-  window.MonitorNAS = {
-    $: $, esc: esc, api: api, toast: toast, t: t,
-    getAuth: function(){ return AUTH; },
-    NAS_COLOR_SCHEMES: NAS_COLOR_SCHEMES,
-    NAS_COLOR_MAP: NAS_COLOR_MAP,
-    nasColorKey: nasColorKey,
-    nasColorIndex: nasColorIndex,
-    nasColorAttr: nasColorAttr,
-    applyNasColorSchemes: applyNasColorSchemes,
-    loadNasColors: loadNasColors
-  };
 
   resize();
   start();

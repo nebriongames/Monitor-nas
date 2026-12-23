@@ -8054,6 +8054,13 @@ class Handler(BaseHTTPRequestHandler):
                 return False
         return True
 
+    def _remote_push_url(self):
+        if REMOTE_PUSH_URL:
+            return REMOTE_PUSH_URL
+        host = (self.headers.get("Host") or "localhost").strip()
+        proto = "https" if self._is_https() else "http"
+        return "%s://%s/api/remote/push" % (proto, host)
+
     def _require_auth(self, check_csrf=False):
         sid, sess = self._current_session()
         if not sess:
@@ -8181,7 +8188,7 @@ class Handler(BaseHTTPRequestHandler):
             _, sess = self._require_auth(check_csrf=False)
             if not sess:
                 return
-            return self._send(200, {"ok": True, "push_url": REMOTE_PUSH_URL, "token": _remote_load_token(create=True),
+            return self._send(200, {"ok": True, "push_url": self._remote_push_url(), "token": _remote_load_token(create=True),
                                     "online_window_sec": REMOTE_ONLINE_SEC, "agents": remote_list(include_metrics=False)})
         if path == "/api/remote/commands":
             if not self._agent_token_valid():
@@ -8490,7 +8497,7 @@ class Handler(BaseHTTPRequestHandler):
                 log("erro ao gerar novo token remoto:", repr(e))
                 return self._send(500, {"ok": False, "error": "Não foi possível salvar o novo token."})
             _audit("remote_token_rotate", sess["username"], ip)
-            return self._send(200, {"ok": True, "token": tok, "push_url": REMOTE_PUSH_URL})
+            return self._send(200, {"ok": True, "token": tok, "push_url": self._remote_push_url()})
         if path == "/api/remote/delete":
             _, sess = self._require_auth(check_csrf=True)
             if not sess:
