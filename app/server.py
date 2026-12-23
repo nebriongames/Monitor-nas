@@ -135,6 +135,8 @@ DEFAULT_CONFIG = {
     "port_labels": {},
     "ip_ranges": json.loads(json.dumps(DEFAULT_IP_RANGES)),
     "truenas_keys": {},
+    "nas_color_schemes": None,
+    "nas_color_map": {},
 }
 
 _lock = threading.RLock()
@@ -269,6 +271,14 @@ def load_config():
         changed = True
     if isinstance(cfg.get("infos_ports"), dict):
         out["infos_ports"] = cfg["infos_ports"]
+    try:
+        from nas_colors import effective_schemes, effective_color_map, schemes_are_default
+        schemes = effective_schemes(cfg)
+        out["nas_color_schemes"] = None if schemes_are_default(schemes) else schemes
+        out["nas_color_map"] = effective_color_map(cfg)
+    except Exception:
+        out["nas_color_schemes"] = None
+        out["nas_color_map"] = {}
     out["version"] = CONFIG_VERSION
     if changed:
         try:
@@ -6398,6 +6408,10 @@ def build_state(authenticated=False):
     st["extra_ports"] = (cfg.get("extra_ports") or []) if authenticated else []
     st["ip_ranges"] = {ip: ranges[ip] for ip in ded_order}
     st["truenas_keys"] = truenas_public(cfg) if authenticated else {}
+    try:
+        st["nas_colors"] = __import__("nas_colors").public_payload(cfg)
+    except Exception:
+        st["nas_colors"] = None
     now = time.time()
     st["server_time"] = fmt(now_local())
     st["server_epoch"] = now
@@ -8214,6 +8228,12 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/metrics":
             return self._send(200, metrics_snapshot())
+        if path == "/api/colors":
+            try:
+                from nas_colors import public_payload
+                return self._send(200, public_payload(load_config()))
+            except Exception as e:
+                return self._send(500, {"ok": False, "error": str(e)[:120]})
         if path == "/api/config":
             _, sess = self._require_auth(check_csrf=False)
             if not sess:
@@ -8229,6 +8249,7 @@ class Handler(BaseHTTPRequestHandler):
                 "ip_ranges": {ip: ranges[ip] for ip in ded_order},
                 "truenas_keys": truenas_public(cfg),
                 "telegram": (lambda tg: {"configured": bool(tg), "enabled": bool(tg and tg.get("enabled", True)), "chat_id": tg.get("chat_id") if tg else None})(_load_telegram()),
+                "nas_colors": __import__("nas_colors").public_payload(cfg),
             })
         if path == "/api/diagnostics/pdf":
             _, sess = self._require_auth(check_csrf=False)
@@ -8818,10 +8839,27 @@ class Handler(BaseHTTPRequestHandler):
                         elif prev.get("key"):
                             tk[target_ip] = {"key": prev["key"], "scheme": scheme, "port": port}
                     cfg["truenas_keys"] = tk
+                try:
+                    from nas_colors import parse_schemes_payload, parse_color_map, schemes_are_default
+                    if b.get("restore_nas_colors"):
+                        cfg["nas_color_schemes"] = None
+                        cfg["nas_color_map"] = {}
+                    else:
+                        if "nas_color_schemes" in b:
+                            if b.get("nas_color_schemes") in (None, []):
+                                cfg["nas_color_schemes"] = None
+                            else:
+                                parsed = parse_schemes_payload(b.get("nas_color_schemes"))
+                                cfg["nas_color_schemes"] = None if schemes_are_default(parsed) else parsed
+                        if "nas_color_map" in b:
+                            cfg["nas_color_map"] = parse_color_map(b.get("nas_color_map"))
+                except ValueError as e:
+                    return self._send(400, {"ok": False, "error": str(e)})
                 save_config(cfg)
             _audit("config_update", sess["username"], ip)
             return self._send(200, {"ok": True, "subnets": cfg["subnets"], "extra_ports": cfg["extra_ports"],
-                                    "ip_ranges": cfg["ip_ranges"], "truenas_keys": truenas_public(cfg)})
+                                    "ip_ranges": cfg["ip_ranges"], "truenas_keys": truenas_public(cfg),
+                                    "nas_colors": __import__("nas_colors").public_payload(cfg)})
         return self._send(404, {"ok": False, "error": "não encontrado"})
 
 

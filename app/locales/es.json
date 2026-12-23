@@ -55,5 +55,17 @@
   },
   "plugins": {
     "overflow": "Plugins"
+  },
+  "colors": {
+    "title": "Colores de las tarjetas NAS",
+    "hint": "Los 10 esquemas predeterminados se pueden personalizar. El fondo y el acento valen para Servidores y Red y para los plugins.",
+    "restore": "Restaurar predeterminado",
+    "bg": "Fondo",
+    "accent": "Acento",
+    "scheme": "Esquema",
+    "mapTitle": "Esquema por servidor",
+    "mapHint": "Opcional. Sin elección, el servidor usa la rotación automática de los 10 esquemas.",
+    "mapEmpty": "Todavía no hay un servidor dedicado visible.",
+    "auto": "Automático"
   }
 }

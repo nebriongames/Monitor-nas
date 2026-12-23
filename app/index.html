@@ -332,6 +332,17 @@ dialog{
   background:#0e172a;color:var(--txt);border:1px solid var(--line2);border-radius:14px;
   padding:0;max-width:520px;width:calc(100% - 28px);box-shadow:0 20px 55px rgba(0,0,0,.65);
 }
+#dlgCfg{max-width:680px;max-height:calc(100vh - 32px);overflow:auto}
+.color-schemes{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.color-row{display:grid;grid-template-columns:28px 1fr 1fr;gap:8px;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:rgba(6,10,20,.35)}
+.color-row .sw{width:22px;height:22px;border-radius:6px;border:1px solid rgba(255,255,255,.18)}
+.color-pair{display:flex;align-items:center;gap:6px;min-width:0}
+.color-pair input[type=color]{width:34px;height:28px;padding:0;border:1px solid var(--line2);border-radius:7px;background:transparent;cursor:pointer}
+.color-pair input[type=text]{flex:1;min-width:0;font:inherit;font-size:12px;padding:5px 7px;border-radius:7px;border:1px solid var(--line);background:#0b1426;color:var(--txt)}
+.color-map{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.color-map .r{display:grid;grid-template-columns:1fr 140px;gap:8px;align-items:center}
+.color-map select{font:inherit;font-size:12px;padding:5px 7px;border-radius:7px;border:1px solid var(--line);background:#0b1426;color:var(--txt)}
+.color-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
 dialog::backdrop{background:rgba(3,7,18,.72);backdrop-filter:blur(4px)}
 .dlg{padding:18px 20px;display:flex;flex-direction:column;gap:8px}
 .dlg h3{margin:0 0 4px;font-size:16.5px;display:flex;align-items:center;gap:8px}
@@ -663,6 +674,15 @@ ul.up-list.chk li::before{content:none}
     <div class="meta" id="tgStatus">Verificando…</div>
     <button type="button" id="btnTgTest">Testar Telegram</button>
   </div>
+  <label style="margin-top:10px" data-i18n="colors.title">Cores dos cards de NAS</label>
+  <div class="meta" data-i18n="colors.hint">Os 10 esquemas padrão podem ser personalizados. Fundo e destaque valem para a aba Servidores e Rede e para os plugins.</div>
+  <div class="color-schemes" id="cfgColors"></div>
+  <div class="color-actions">
+    <button type="button" id="btnColorsReset" data-i18n="colors.restore">Restaurar padrão</button>
+  </div>
+  <label style="margin-top:10px" data-i18n="colors.mapTitle">Esquema por servidor</label>
+  <div class="meta" data-i18n="colors.mapHint">Opcional. Sem escolha, o servidor usa a rotação automática dos 10 esquemas.</div>
+  <div class="color-map" id="cfgColorMap"></div>
   <label style="margin-top:10px">Agentes remotos (NAS externos)</label>
   <div class="ra-box" id="raBox">
     <div class="meta">NAS fora da rede local enviam as métricas do agente <b>infos</b> para esta URL usando o token abaixo. O token é secreto: nunca compartilhe publicamente.</div>
@@ -704,8 +724,17 @@ ul.up-list.chk li::before{content:none}
     if(m) return "NAS" + parseInt(m[1], 10);
     return k || String(ip || "");
   }
+  var NAS_COLOR_DEFAULTS = NAS_COLOR_SCHEMES.map(function(s){ return {bg: s.bg, accent: s.accent}; });
+  var NAS_COLOR_MAP = {};
   function nasColorIndex(name, ip){
     var k = nasColorKey(name, ip);
+    var mapped = NAS_COLOR_MAP[ip];
+    if(mapped == null) mapped = NAS_COLOR_MAP[name];
+    if(mapped == null) mapped = NAS_COLOR_MAP[k];
+    if(mapped != null && mapped !== ""){
+      var n = parseInt(mapped, 10);
+      if(n >= 0 && n < NAS_COLOR_SCHEMES.length) return n;
+    }
     var m = /^NAS(\d+)$/.exec(k);
     if(m) return (parseInt(m[1], 10) - 1) % NAS_COLOR_SCHEMES.length;
     var h = 0;
@@ -713,8 +742,38 @@ ul.up-list.chk li::before{content:none}
     return h % NAS_COLOR_SCHEMES.length;
   }
   function nasColorAttr(name, ip){
-    var i = nasColorIndex(name, ip), sc = NAS_COLOR_SCHEMES[i];
+    var i = nasColorIndex(name, ip), sc = NAS_COLOR_SCHEMES[i] || NAS_COLOR_DEFAULTS[i] || NAS_COLOR_DEFAULTS[0];
     return {i: i, cls: " nas-col nas-style-" + i, style: ' style="--nc:' + sc.accent + ';--nbg:' + sc.bg + '"'};
+  }
+  function applyNasColorSchemes(payload){
+    var schemes = (payload && payload.schemes) || NAS_COLOR_DEFAULTS;
+    if(!Array.isArray(schemes) || schemes.length !== 10) schemes = NAS_COLOR_DEFAULTS;
+    NAS_COLOR_SCHEMES = schemes.map(function(s, i){
+      var d = NAS_COLOR_DEFAULTS[i];
+      return {bg: (s && s.bg) || d.bg, accent: (s && s.accent) || d.accent};
+    });
+    NAS_COLOR_MAP = (payload && payload.map && typeof payload.map === "object") ? payload.map : {};
+    var css = "";
+    NAS_COLOR_SCHEMES.forEach(function(s, i){
+      css += ".nas-style-" + i + "{background-color:" + s.bg + ";border-top-color:" + s.accent + "}";
+      css += ".title-" + i + "{color:" + s.accent + "}";
+      css += ".fill-" + i + "{background:" + s.accent + "}";
+      css += "#storjView .sj-nas.nas-style-" + i + "{background-color:" + s.bg + ";border-top-color:" + s.accent + "}";
+      css += "#storjView .sj-nas .sj-nas-t .nm.title-" + i + ",#storjView .sj-nas .sj-nas-b b.title-" + i + "{color:" + s.accent + "}";
+      css += "#storjView .sj-bar i.fill-" + i + "{background:" + s.accent + "}";
+    });
+    var st = document.getElementById("nas-color-live");
+    if(!st){ st = document.createElement("style"); st.id = "nas-color-live"; document.head.appendChild(st); }
+    st.textContent = css;
+    if(window.MonitorNAS){
+      window.MonitorNAS.NAS_COLOR_SCHEMES = NAS_COLOR_SCHEMES;
+      window.MonitorNAS.NAS_COLOR_MAP = NAS_COLOR_MAP;
+    }
+  }
+  function loadNasColors(){
+    return api("/api/colors", null, 8000).then(function(j){
+      if(j && j.ok) applyNasColorSchemes(j);
+    }).catch(function(){});
   }
 
 
@@ -1597,6 +1656,103 @@ function tempColor(t){
     }).join("");
   }
 
+  function schemeLabel(i){
+    return t("colors.scheme", "Esquema") + " " + i;
+  }
+  function renderColorEditor(payload){
+    var schemes = (payload && payload.schemes) || NAS_COLOR_SCHEMES;
+    var box = $("cfgColors");
+    if(!box) return;
+    box.innerHTML = schemes.map(function(s, i){
+      return '<div class="color-row" data-scheme="' + i + '">' +
+        '<span class="sw" style="background:' + esc(s.bg) + ';box-shadow:inset 0 -3px 0 ' + esc(s.accent) + '"></span>' +
+        '<label class="color-pair"><span data-i18n="colors.bg">Fundo</span>' +
+          '<input type="color" data-role="bg" value="' + esc(s.bg) + '">' +
+          '<input type="text" data-role="bghex" maxlength="7" value="' + esc(s.bg) + '" spellcheck="false"></label>' +
+        '<label class="color-pair"><span data-i18n="colors.accent">Destaque</span>' +
+          '<input type="color" data-role="accent" value="' + esc(s.accent) + '">' +
+          '<input type="text" data-role="accenthex" maxlength="7" value="' + esc(s.accent) + '" spellcheck="false"></label>' +
+        '</div>';
+    }).join("");
+    Array.prototype.forEach.call(box.querySelectorAll(".color-row"), function(row){
+      function sync(fromColor){
+        var bg = row.querySelector('[data-role="' + (fromColor ? "bg" : "bghex") + '"]').value;
+        var ac = row.querySelector('[data-role="' + (fromColor ? "accent" : "accenthex") + '"]').value;
+        if(fromColor){
+          row.querySelector('[data-role="bghex"]').value = bg;
+          row.querySelector('[data-role="accenthex"]').value = ac;
+        } else {
+          if(/^#[0-9a-fA-F]{6}$/.test(bg)) row.querySelector('[data-role="bg"]').value = bg;
+          if(/^#[0-9a-fA-F]{6}$/.test(ac)) row.querySelector('[data-role="accent"]').value = ac;
+        }
+        var sw = row.querySelector(".sw");
+        sw.style.background = row.querySelector('[data-role="bg"]').value;
+        sw.style.boxShadow = "inset 0 -3px 0 " + row.querySelector('[data-role="accent"]').value;
+      }
+      row.querySelector('[data-role="bg"]').addEventListener("input", function(){ sync(true); });
+      row.querySelector('[data-role="accent"]').addEventListener("input", function(){ sync(true); });
+      row.querySelector('[data-role="bghex"]').addEventListener("change", function(){ sync(false); });
+      row.querySelector('[data-role="accenthex"]').addEventListener("change", function(){ sync(false); });
+    });
+    renderColorMap(payload && payload.map);
+    applyI18n();
+  }
+  function knownColorTargets(){
+    var out = [];
+    ((S && S.hosts) || []).forEach(function(h){
+      if(!h || !h.dedicated) return;
+      out.push({key: h.ip, label: (h.alias || h.hostname || h.ip)});
+    });
+    ((S && S.remote_nas) || []).forEach(function(r){
+      if(!r) return;
+      out.push({key: r.nas_id || r.nas_name, label: r.nas_name || r.nas_id});
+    });
+    return out;
+  }
+  function renderColorMap(map){
+    var box = $("cfgColorMap");
+    if(!box) return;
+    map = map || {};
+    var targets = knownColorTargets();
+    if(!targets.length){
+      box.innerHTML = '<div class="meta" data-i18n="colors.mapEmpty">Nenhum servidor dedicado visível ainda.</div>';
+      return;
+    }
+    box.innerHTML = targets.map(function(tg){
+      var cur = map[tg.key];
+      var opts = '<option value="auto"' + (cur == null ? " selected" : "") + '>' + esc(t("colors.auto", "Automático")) + '</option>';
+      for(var i = 0; i < 10; i++){
+        opts += '<option value="' + i + '"' + (String(cur) === String(i) ? " selected" : "") + '>' + esc(schemeLabel(i)) + '</option>';
+      }
+      return '<div class="r"><span>' + esc(tg.label) + '</span><select data-colormap="' + esc(tg.key) + '">' + opts + '</select></div>';
+    }).join("");
+  }
+  function collectColorSchemes(){
+    var rows = $("cfgColors") ? $("cfgColors").querySelectorAll(".color-row") : [];
+    var out = [];
+    for(var i = 0; i < rows.length; i++){
+      out.push({
+        bg: rows[i].querySelector('[data-role="bghex"]').value.trim(),
+        accent: rows[i].querySelector('[data-role="accenthex"]').value.trim()
+      });
+    }
+    return out;
+  }
+  function collectColorMap(){
+    var out = {};
+    var sels = $("cfgColorMap") ? $("cfgColorMap").querySelectorAll("select[data-colormap]") : [];
+    for(var i = 0; i < sels.length; i++){
+      var v = sels[i].value;
+      if(v !== "auto") out[sels[i].getAttribute("data-colormap")] = parseInt(v, 10);
+    }
+    return out;
+  }
+  if($("btnColorsReset")){
+    $("btnColorsReset").addEventListener("click", function(){
+      renderColorEditor({schemes: NAS_COLOR_DEFAULTS, map: {}});
+    });
+  }
+
   $("btnCfg").addEventListener("click", function(){
     if(!AUTH.authenticated){ openLogin(); return; }
     api("/api/config", null, 10000).then(function(j){
@@ -1607,6 +1763,7 @@ function tempColor(t){
       $("cfgPorts").value = (j.extra_ports || []).join(", ");
       $("cfgEff").textContent = "Em uso agora: " + (j.subnets_effective || []).join(", ");
       renderTk(j);
+      renderColorEditor(j.nas_colors || {});
       var tg = j.telegram || {};
       $("tgStatus").textContent = tg.configured
         ? ("Ativo · Grupo " + (tg.chat_id || "-") + " (notifica novos erros, queda e recuperação de NAS)")
@@ -1645,8 +1802,9 @@ function tempColor(t){
       else if(ins[i].value.trim()){ tk[ip] = {key: ins[i].value.trim(), scheme: "https", port: 443}; }
     }
     for(var k in tkDirty){ if(tkDirty[k].remove) tk[k] = {remove: true}; }
-    api("/api/config", {subnets: $("cfgSub").value, extra_ports: $("cfgPorts").value, ip_ranges: $("cfgRanges").value, truenas_keys: tk}).then(function(j){
+    api("/api/config", {subnets: $("cfgSub").value, extra_ports: $("cfgPorts").value, ip_ranges: $("cfgRanges").value, truenas_keys: tk, nas_color_schemes: collectColorSchemes(), nas_color_map: collectColorMap()}).then(function(j){
       toast(j.ok ? "Configuração salva. Vale a partir da próxima verificação." : (j.error || "Erro ao salvar"));
+      if(j && j.nas_colors) applyNasColorSchemes(j.nas_colors);
       load();
     });
   });
@@ -1717,6 +1875,7 @@ function tempColor(t){
 
   setInterval(tick, 1000);
   setInterval(tickProgress, 1000);
+  loadNasColors();
   loadAuth().then(function(){ loadMetrics(); load(); });
 
   // Reiniciar NAS (somente logados)
@@ -2613,9 +2772,12 @@ function tempColor(t){
     $: $, esc: esc, api: api, toast: toast, t: t,
     getAuth: function(){ return AUTH; },
     NAS_COLOR_SCHEMES: NAS_COLOR_SCHEMES,
+    NAS_COLOR_MAP: NAS_COLOR_MAP,
     nasColorKey: nasColorKey,
     nasColorIndex: nasColorIndex,
-    nasColorAttr: nasColorAttr
+    nasColorAttr: nasColorAttr,
+    applyNasColorSchemes: applyNasColorSchemes,
+    loadNasColors: loadNasColors
   };
 
   resize();

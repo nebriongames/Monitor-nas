@@ -29,6 +29,13 @@
   ];
   if(H.NAS_COLOR_SCHEMES && H.NAS_COLOR_SCHEMES.length === 10) NAS_COLOR_SCHEMES = H.NAS_COLOR_SCHEMES;
   var SJ_PALETTE_COLORS = NAS_COLOR_SCHEMES.map(function(s){ return s.accent; });
+  function syncLiveSchemes(){
+    var live = window.MonitorNAS && window.MonitorNAS.NAS_COLOR_SCHEMES;
+    if(live && live.length === 10){
+      NAS_COLOR_SCHEMES = live;
+      SJ_PALETTE_COLORS = live.map(function(s){ return s.accent; });
+    }
+  }
   function nasColorKey(name, ip){
     if(H.nasColorKey) return H.nasColorKey(name, ip);
     var k = String(name == null ? "" : name).toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -37,6 +44,7 @@
     return k || String(ip || "");
   }
   function nasColorIndex(name, ip){
+    if(window.MonitorNAS && window.MonitorNAS.nasColorIndex) return window.MonitorNAS.nasColorIndex(name, ip);
     if(H.nasColorIndex) return H.nasColorIndex(name, ip);
     var k = nasColorKey(name, ip);
     var m = /^NAS(\d+)$/.exec(k);
@@ -46,6 +54,7 @@
     return h % NAS_COLOR_SCHEMES.length;
   }
   function nasColorAttr(name, ip){
+    if(window.MonitorNAS && window.MonitorNAS.nasColorAttr) return window.MonitorNAS.nasColorAttr(name, ip);
     if(H.nasColorAttr) return H.nasColorAttr(name, ip);
     var i = nasColorIndex(name, ip), sc = NAS_COLOR_SCHEMES[i];
     return {i: i, cls: " nas-col nas-style-" + i, style: ' style="--nc:' + sc.accent + ';--nbg:' + sc.bg + '"'};
@@ -177,6 +186,7 @@
   }
 
   function sjRender(){
+    syncLiveSchemes();
     var body = $("sjBody");
     if(!AUTH.authenticated){ body.innerHTML = ""; return; }
     if(SJ.err === "auth"){ sjSetView("monitor"); return; }
@@ -328,7 +338,12 @@
 
   window.MonitorNASPlugins = window.MonitorNASPlugins || {};
   window.MonitorNASPlugins.storj = {
-    show: function(){ sjSetView("storj"); },
+    show: function(){
+      var go = function(){ sjSetView("storj"); };
+      if(window.MonitorNAS && window.MonitorNAS.loadNasColors) window.MonitorNAS.loadNasColors().then(function(){ syncLiveSchemes(); go(); }).catch(go);
+      else if(H.loadNasColors) H.loadNasColors().then(go).catch(go);
+      else go();
+    },
     hide: function(){ sjSetView("monitor"); }
   };
   window.sjAuthChanged = sjAuthChanged;

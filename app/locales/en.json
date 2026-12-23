@@ -55,5 +55,17 @@
   },
   "plugins": {
     "overflow": "Plugins"
+  },
+  "colors": {
+    "title": "NAS card colors",
+    "hint": "The 10 default schemes can be customized. Background and accent apply to Servers and Network and to plugins.",
+    "restore": "Restore defaults",
+    "bg": "Background",
+    "accent": "Accent",
+    "scheme": "Scheme",
+    "mapTitle": "Scheme per server",
+    "mapHint": "Optional. Without a choice, the server uses the automatic rotation of the 10 schemes.",
+    "mapEmpty": "No dedicated server is visible yet.",
+    "auto": "Automatic"
   }
 }

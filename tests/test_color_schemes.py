@@ -58,5 +58,8 @@ def test_numbered_nas_rotates_modulo_10():
     assert index_for(11) == 0
     html = (ROOT / "app" / "index.html").read_text(encoding="utf-8")
     assert "(parseInt(m[1], 10) - 1) % NAS_COLOR_SCHEMES.length" in html
+    assert "NAS_COLOR_MAP" in html
+    assert "/api/colors" in html
     js = (ROOT / "plugins" / "storj" / "ui.js").read_text(encoding="utf-8")
     assert "(parseInt(m[1], 10) - 1) % NAS_COLOR_SCHEMES.length" in js
+    assert "loadNasColors" in js

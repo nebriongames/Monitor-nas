@@ -55,5 +55,17 @@
   },
   "plugins": {
     "overflow": "Plugins"
+  },
+  "colors": {
+    "title": "Cores dos cards de NAS",
+    "hint": "Os 10 esquemas padrão podem ser personalizados. Fundo e destaque valem para a aba Servidores e Rede e para os plugins.",
+    "restore": "Restaurar padrão",
+    "bg": "Fundo",
+    "accent": "Destaque",
+    "scheme": "Esquema",
+    "mapTitle": "Esquema por servidor",
+    "mapHint": "Opcional. Sem escolha, o servidor usa a rotação automática dos 10 esquemas.",
+    "mapEmpty": "Nenhum servidor dedicado visível ainda.",
+    "auto": "Automático"
   }
 }

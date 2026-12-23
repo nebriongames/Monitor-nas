@@ -23,3 +23,6 @@ def test_normalize_and_translate():
     assert normalize_lang("en-US") == "en"
     assert translate("en", "nav.login") == "Sign in"
     assert translate("es", "nav.settings") == "Configuración"
+    assert translate("pt-BR", "colors.restore") == "Restaurar padrão"
+    assert translate("en", "colors.restore") == "Restore defaults"
+    assert translate("es", "colors.auto") == "Automático"
