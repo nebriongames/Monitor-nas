@@ -3075,6 +3075,10 @@ function tempColor(t){
   var raf = 0, lastT = 0, running = false, resizeT = null;
   var PULSE_COLORS = ["#38bdf8", "#60a5fa", "#34d399"];
   var PULSE_RGB = [[56,189,248],[96,165,250],[52,211,153]];
+  // Acentos raros: no máximo 1 pulso ativo por cor (índices 3/4/5).
+  var ACCENT_COLORS = ["#c084fc", "#facc15", "#f43f5e"];
+  var ACCENT_RGB = [[192,132,252],[250,204,21],[244,63,94]];
+  var accents = [];
 
   function mulberry32(a){
     return function(){
@@ -3244,6 +3248,53 @@ function tempColor(t){
     for(var i = 0; i < count; i++){ var p = {}; spawn(p, true); pulses.push(p); }
   }
 
+  function pulseRgb(ci){
+    if(ci >= 3) return ACCENT_RGB[ci - 3] || ACCENT_RGB[0];
+    return PULSE_RGB[ci] || PULSE_RGB[0];
+  }
+  function pulseHex(ci){
+    if(ci >= 3) return ACCENT_COLORS[ci - 3] || ACCENT_COLORS[0];
+    return PULSE_COLORS[ci] || PULSE_COLORS[0];
+  }
+
+  function accentCooldown(){
+    return 9 + Math.random() * 19;
+  }
+
+  function spawnAccent(p){
+    if(!traces.length) return;
+    var idx = Math.floor(Math.random() * traces.length);
+    var tr = traces[idx];
+    var base = tr;
+    if(Math.random() < 0.5){
+      p.tr = tr.revView; p.rev = true;
+    } else {
+      p.tr = tr; p.rev = false;
+    }
+    p.ci = 3 + p.ai;
+    p.speed = 60 + Math.random() * 70;
+    p.tail = 70 + Math.random() * 50;
+    p.lastSeg = -1;
+    p.d = 0;
+    p.wait = 0;
+    p.active = true;
+    var sn = p.rev ? base.end : base.start;
+    sn.flash = 0.8; sn.ci = p.ci;
+  }
+
+  function initAccents(){
+    accents = [];
+    if(!traces.length) return;
+    for(var i = 0; i < 3; i++){
+      accents.push({
+        ai: i,
+        ci: 3 + i,
+        active: false,
+        wait: 2 + Math.random() * 10 + i * (1.5 + Math.random() * 4)
+      });
+    }
+  }
+
   function segIndex(tr, d){
     var cum = tr.cum, i = 1;
     while(i < cum.length - 1 && cum[i] <= d) i++;
@@ -3285,7 +3336,7 @@ function tempColor(t){
     var tailStart = d - tailLen;
     var s0 = Math.max(0, tailStart), s1 = d;
     var pieces = slicePieces(tr, s0, s1);
-    var rgb = PULSE_RGB[p.ci];
+    var rgb = pulseRgb(p.ci);
     var fadeIn = Math.min(1, d / 24), fadeOut = Math.min(1, (tr.len - d) / 24 + 0.2);
     var alpha = Math.max(0, Math.min(fadeIn, fadeOut));
     var denom = tailLen || 1;
@@ -3318,7 +3369,7 @@ function tempColor(t){
     ctx.arc(hp.x, hp.y, 6, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 8;
-    ctx.shadowColor = PULSE_COLORS[p.ci];
+    ctx.shadowColor = pulseHex(p.ci);
     ctx.fillStyle = "rgba(224,242,254," + (0.98 * alpha).toFixed(3) + ")";
     ctx.beginPath();
     ctx.arc(hp.x, hp.y, 2.2, 0, Math.PI * 2);
@@ -3330,11 +3381,11 @@ function tempColor(t){
     for(var n = 0; n < nodes.length; n++){
       var nd = nodes[n];
       if(nd.flash <= 0.01) continue;
-      var rgb = PULSE_RGB[nd.ci] || PULSE_RGB[0];
+      var rgb = pulseRgb(nd.ci);
       var f = nd.flash;
       ctx.save();
       ctx.shadowBlur = 18 * f;
-      ctx.shadowColor = PULSE_COLORS[nd.ci] || PULSE_COLORS[0];
+      ctx.shadowColor = pulseHex(nd.ci);
       ctx.beginPath();
       ctx.arc(nd.x, nd.y, nd.r + 1.2, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(" + rgb.join(",") + "," + (0.85 * f).toFixed(3) + ")";
@@ -3354,10 +3405,10 @@ function tempColor(t){
     for(var c = 0; c < corners.length; c++){
       var co = corners[c];
       if(co.flash <= 0.01) continue;
-      var crgb = PULSE_RGB[co.ci] || PULSE_RGB[0];
+      var crgb = pulseRgb(co.ci);
       ctx.save();
       ctx.shadowBlur = 12 * co.flash;
-      ctx.shadowColor = PULSE_COLORS[co.ci] || PULSE_COLORS[0];
+      ctx.shadowColor = pulseHex(co.ci);
       ctx.beginPath();
       ctx.arc(co.x, co.y, 2.2, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(" + crgb.join(",") + "," + (0.8 * co.flash).toFixed(3) + ")";
@@ -3402,6 +3453,33 @@ function tempColor(t){
       }
       drawPulse(p);
     }
+    for(var a = 0; a < accents.length; a++){
+      var ap = accents[a];
+      if(!ap.active){
+        ap.wait -= dt;
+        if(ap.wait <= 0) spawnAccent(ap);
+        continue;
+      }
+      ap.d += ap.speed * dt;
+      if(ap.d >= ap.tr.len){
+        var aEnd = ap.tr.end;
+        aEnd.flash = 1; aEnd.ci = ap.ci;
+        ap.active = false;
+        ap.wait = accentCooldown();
+        continue;
+      }
+      var asi = segIndex(ap.tr, ap.d);
+      if(ap.lastSeg === -1) ap.lastSeg = asi;
+      else if(asi !== ap.lastSeg){
+        var avi = asi - 1;
+        if(avi > 0 && avi < ap.tr.P.length - 1){
+          corners.push({x: ap.tr.P[avi][0], y: ap.tr.P[avi][1], flash: 0.9, ci: ap.ci});
+          if(corners.length > 80) corners.shift();
+        }
+        ap.lastSeg = asi;
+      }
+      drawPulse(ap);
+    }
     for(var n = 0; n < nodes.length; n++){
       if(nodes[n].flash > 0) nodes[n].flash = Math.max(0, nodes[n].flash - dt * 1.4);
     }
@@ -3432,6 +3510,7 @@ function tempColor(t){
     build();
     drawBase();
     initPulses();
+    initAccents();
     renderStatic();
   }
 
