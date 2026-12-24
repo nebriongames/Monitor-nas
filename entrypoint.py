@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Ponto de entrada da imagem Docker do Monitor NAS.
+"""Docker entrypoint for Monitor NAS.
 
-ROLE=central  — servidor web completo (MODE=host legado)
-ROLE=peer     — agente LAN (/metrics)
-ROLE=externo  — agente remoto (push + comandos)
+Every install runs the full web panel plus agent/push endpoints.
+Legacy ROLE/MODE values are accepted silently and ignored.
+PUID/PGID (default 568:568) own files created under /data.
 """
 from __future__ import annotations
 
@@ -18,34 +18,68 @@ if APP not in sys.path:
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from runtime_cfg import resolve_role
 
-ROLE = resolve_role()
+def _ids():
+    try:
+        puid = int(os.environ.get("PUID") or "568")
+    except Exception:
+        puid = 568
+    try:
+        pgid = int(os.environ.get("PGID") or "568")
+    except Exception:
+        pgid = 568
+    return puid, pgid
+
+
+def _chown_tree(path: str, uid: int, gid: int) -> None:
+    try:
+        os.chown(path, uid, gid)
+    except OSError:
+        return
+    for root, dirs, files in os.walk(path):
+        for name in dirs + files:
+            try:
+                os.chown(os.path.join(root, name), uid, gid)
+            except OSError:
+                pass
+
+
+def apply_puid_pgid() -> None:
+    puid, pgid = _ids()
+    data = os.path.abspath(os.environ.get("DATA_DIR", "/data"))
+    try:
+        os.makedirs(data, exist_ok=True)
+    except OSError:
+        pass
+    if hasattr(os, "geteuid") and os.geteuid() == 0:
+        _chown_tree(data, puid, pgid)
+        try:
+            os.setgid(pgid)
+        except OSError:
+            pass
+        try:
+            os.setuid(puid)
+        except OSError:
+            pass
+    else:
+        _chown_tree(data, puid, pgid)
 
 
 def main():
     os.environ.setdefault("DATA_DIR", "/data")
+    os.environ.setdefault("TRUENAS_URL", "https://127.0.0.1")
     import paths
     paths.bootstrap()
-
-    if ROLE == "peer":
-        import agent
-        print("Monitor NAS papel peer (porta %s)" % agent.PORT, flush=True)
-        agent.run_peer()
-        return
-    if ROLE == "externo":
-        import agent
-        print("Monitor NAS papel externo (push para %s)" % (agent.PUSH_URL or "(não configurado)"), flush=True)
-        agent.run_externo()
-        return
-    if ROLE != "central":
-        print("ROLE inválido: %s (use central, peer ou externo)" % ROLE, flush=True)
-        sys.exit(2)
+    apply_puid_pgid()
+    try:
+        paths.bootstrap()
+    except Exception:
+        pass
 
     import server
     paths.apply_to_server(server)
     server.MONITOR_VERSION = paths.MONITOR_VERSION
-    print("Monitor NAS papel central em %s:%s (DATA_DIR=%s)" % (
+    print("Monitor NAS listening on %s:%s (DATA_DIR=%s)" % (
         getattr(server, "BIND", "0.0.0.0"), getattr(server, "PORT", 9184), paths.DATA_DIR), flush=True)
     server.main()
 

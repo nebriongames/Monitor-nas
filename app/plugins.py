@@ -1,22 +1,12 @@
 # -*- coding: utf-8 -*-
-"""Sistema de plugins do Monitor NAS.
+"""Monitor NAS plugin loader.
 
-Carrega os pares Título + Arquivo registrados em config.json (ou PLUGINS no ambiente).
-Os arquivos vêm de ${DATA_DIR}/plugins/.
-Interface esperada em cada plugin:
+Plugins live in ${DATA_DIR}/plugins/ and are registered as Title + File pairs.
 
-    PLUGIN = {
-        "id": "storj",
-        "title": "Contas Storj",
-        "icon": "<svg ...>",
-        "version": "1.0.0",
-        "order": 10,
-    }
-
-    def setup(ctx): ...
-    def register_routes(router): ...
-    def background(ctx): ...          # opcional
-    def frontend():                   # opcional: {"html": "...", "js": "...", "css": "..."}
+Supported formats:
+  1. Pure HTML (.html): a single self-contained file rendered in the plugin tab.
+  2. Python (.py) with optional sibling HTML (.html):
+       setup(ctx), register_routes(router), optional frontend().
 """
 from __future__ import annotations
 
@@ -28,14 +18,19 @@ import threading
 import traceback
 from typing import Any, Callable, Dict, List, Optional
 
-from paths import BUNDLED_PLUGINS_DIR, PLUGINS_DIR, DATA_DIR, CONFIG_PATH
-from runtime_cfg import clamp_max_plugin_tabs, sanitize_plugins
+from paths import BUNDLED_PLUGINS_DIR, PLUGINS_DIR, DATA_DIR
+from runtime_cfg import MAX_PLUGIN_TABS, clamp_max_plugin_tabs, sanitize_plugins
 
 
 def _split_csv(value: Optional[str]) -> List[str]:
     if not value:
         return []
     return [x.strip().lower() for x in str(value).split(",") if x.strip()]
+
+
+def _read_text(path: str) -> str:
+    with open(path, "r", encoding="utf-8") as f:
+        return f.read()
 
 
 class PluginRouter:
@@ -66,6 +61,25 @@ class PluginContext:
         return os.path.join(self.data_dir, name)
 
 
+class HtmlPluginModule:
+    """Stand-in module for a pure .html plugin."""
+
+    def __init__(self, plugin_id: str, title: str, html: str, source: str):
+        self.PLUGIN = {
+            "id": plugin_id,
+            "title": title,
+            "icon": "",
+            "version": "1.0.0",
+            "order": 100,
+            "file": os.path.basename(source),
+        }
+        self._html = html
+        self._source = source
+
+    def frontend(self):
+        return {"html": self._html, "css": "", "js": ""}
+
+
 class LoadedPlugin:
     def __init__(self, meta: dict, module, router: PluginRouter, source: str):
         self.meta = meta
@@ -77,13 +91,30 @@ class LoadedPlugin:
     def id(self) -> str:
         return str(self.meta.get("id") or "")
 
-    def public(self) -> dict:
-        fe = {}
+    def frontend_payload(self) -> dict:
+        fe: Dict[str, Any] = {}
         if hasattr(self.module, "frontend"):
             try:
                 fe = self.module.frontend() or {}
             except Exception:
                 fe = {}
+        if not isinstance(fe, dict):
+            fe = {}
+        html = fe.get("html") or ""
+        sibling = os.path.splitext(self.source)[0] + ".html"
+        if (not html) and os.path.isfile(sibling):
+            try:
+                html = _read_text(sibling)
+            except Exception:
+                html = ""
+        return {
+            "html": html,
+            "css": fe.get("css") or "",
+            "js": fe.get("js") or "",
+        }
+
+    def public(self) -> dict:
+        fe = self.frontend_payload()
         return {
             "id": self.id,
             "title": self.meta.get("title") or self.id,
@@ -130,13 +161,15 @@ class PluginManager:
             os.path.join(plugins_dir, filename),
             os.path.join(BUNDLED_PLUGINS_DIR, filename),
         ]
-        stem = filename[:-3] if filename.endswith(".py") else filename
-        candidates.extend([
-            os.path.join(plugins_dir, stem, "plugin.py"),
-            os.path.join(plugins_dir, stem, "__init__.py"),
-            os.path.join(BUNDLED_PLUGINS_DIR, stem, "plugin.py"),
-            os.path.join(BUNDLED_PLUGINS_DIR, stem, "__init__.py"),
-        ])
+        lower = filename.lower()
+        if lower.endswith(".py"):
+            stem = filename[:-3]
+            candidates.extend([
+                os.path.join(plugins_dir, stem, "plugin.py"),
+                os.path.join(plugins_dir, stem, "__init__.py"),
+                os.path.join(BUNDLED_PLUGINS_DIR, stem, "plugin.py"),
+                os.path.join(BUNDLED_PLUGINS_DIR, stem, "__init__.py"),
+            ])
         for path in candidates:
             if os.path.isfile(path):
                 return path
@@ -148,7 +181,7 @@ class PluginManager:
         for entry in self._registered():
             path = self._resolve_path(entry["file"])
             if not path:
-                self.log("plugin registrado não encontrado:", entry["file"])
+                self.log("registered plugin not found:", entry["file"])
                 continue
             key = entry["file"].lower()
             if key in seen:
@@ -163,21 +196,41 @@ class PluginManager:
             mod_name = "monitor_plugin_" + os.path.basename(os.path.dirname(path)).replace("-", "_")
         spec = importlib.util.spec_from_file_location(mod_name, path)
         if spec is None or spec.loader is None:
-            raise ImportError("não foi possível carregar %s" % path)
+            raise ImportError("could not load %s" % path)
         mod = importlib.util.module_from_spec(spec)
         sys.modules[mod_name] = mod
         spec.loader.exec_module(mod)
         return mod
 
+    def _plugin_id_from_file(self, filename: str, fallback: str = "") -> str:
+        stem = os.path.splitext(os.path.basename(filename or fallback))[0]
+        pid = "".join(ch.lower() if ch.isalnum() else "-" for ch in stem).strip("-")
+        return pid or "plugin"
+
     def discover(self) -> List[LoadedPlugin]:
         loaded = []
         for path, entry in self._candidates():
             try:
+                lower = path.lower()
+                if lower.endswith(".html"):
+                    html = _read_text(path)
+                    pid = self._plugin_id_from_file(entry.get("file") or path)
+                    title = entry.get("title") or pid
+                    mod = HtmlPluginModule(pid, title, html, path)
+                    meta = dict(mod.PLUGIN)
+                    meta["title"] = title
+                    meta["file"] = entry.get("file") or os.path.basename(path)
+                    if not self._enabled(pid):
+                        continue
+                    router = PluginRouter(pid)
+                    lp = LoadedPlugin(meta, mod, router, path)
+                    loaded.append(lp)
+                    continue
                 mod = self._load_module(path)
                 meta = getattr(mod, "PLUGIN", None)
                 if not isinstance(meta, dict) or not meta.get("id"):
-                    self.log("plugin ignorado (PLUGIN.id ausente):", path)
-                    continue
+                    pid = self._plugin_id_from_file(entry.get("file") or path)
+                    meta = {"id": pid, "title": entry.get("title") or pid, "version": "1.0.0", "order": 100}
                 meta = dict(meta)
                 if entry.get("title"):
                     meta["title"] = entry["title"]
@@ -194,7 +247,7 @@ class PluginManager:
                 lp = LoadedPlugin(meta, mod, router, path)
                 loaded.append(lp)
             except Exception as e:
-                self.log("falha ao carregar plugin", path, type(e).__name__, str(e)[:120])
+                self.log("failed to load plugin", path, type(e).__name__, str(e)[:120])
                 traceback.print_exc()
         loaded.sort(key=lambda p: (int(p.meta.get("order") or 100), p.id))
         with self._lock:
@@ -212,19 +265,7 @@ class PluginManager:
             self.log("plugin background", plugin.id, type(e).__name__)
 
     def _max_tabs_from_config(self) -> int:
-        cfg_path = os.path.join(self.data_dir, "config", "config.json")
-        try:
-            if os.path.isfile(cfg_path):
-                with open(cfg_path, "r", encoding="utf-8") as f:
-                    cfg = json.load(f)
-                if isinstance(cfg, dict) and cfg.get("max_plugin_tabs") is not None:
-                    return clamp_max_plugin_tabs(cfg.get("max_plugin_tabs"))
-        except Exception:
-            pass
-        env = os.environ.get("MAX_PLUGIN_TABS")
-        if env not in (None, ""):
-            return clamp_max_plugin_tabs(env)
-        return clamp_max_plugin_tabs(None)
+        return MAX_PLUGIN_TABS
 
     def list_public(self, max_tabs: Optional[int] = None) -> dict:
         limit = clamp_max_plugin_tabs(max_tabs if max_tabs is not None else self._max_tabs_from_config())
@@ -241,15 +282,15 @@ class PluginManager:
     def frontend(self, plugin_id: str) -> Optional[dict]:
         with self._lock:
             p = self.plugins.get(plugin_id)
-        if not p or not hasattr(p.module, "frontend"):
+        if not p:
             return None
         try:
-            return p.module.frontend() or {}
+            return p.frontend_payload()
         except Exception:
             return None
 
     def dispatch(self, method: str, path: str, handler_ctx) -> Optional[Any]:
-        """path completo tipo /api/plugins/storj/nodes."""
+        """Full path like /api/plugins/example/hello."""
         prefix = "/api/plugins/"
         if not path.startswith(prefix):
             return None
@@ -261,10 +302,10 @@ class PluginManager:
         with self._lock:
             plugin = self.plugins.get(pid)
         if not plugin:
-            return {"_status": 404, "ok": False, "error": "plugin não encontrado"}
+            return {"_status": 404, "ok": False, "error": "plugin not found"}
         fn = plugin.router.routes.get((method.upper(), sub))
         if not fn:
-            return {"_status": 404, "ok": False, "error": "rota do plugin não encontrada"}
+            return {"_status": 404, "ok": False, "error": "plugin route not found"}
         return fn(handler_ctx)
 
 

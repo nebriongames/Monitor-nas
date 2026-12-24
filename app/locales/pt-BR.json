@@ -49,11 +49,6 @@
     "ok": "OK",
     "alert": "Alerta"
   },
-  "storj": {
-    "title": "Contas Storj",
-    "refresh": "Atualizar",
-    "nodes": "Nós"
-  },
   "plugins": {
     "overflow": "Mais…"
   },
@@ -92,7 +87,8 @@
     "ports": "portas",
     "portTitle": "Porta",
     "discovering": "Descobrindo IPs",
-    "active": "ativos"
+    "active": "ativos",
+    "range": "Faixa"
   },
   "device": {
     "router": "Roteador",
@@ -129,7 +125,7 @@
   },
   "settings": {
     "scanInterval": "Intervalo da verificação automática (minutos)",
-    "scanIntervalHint": "Padrão 1. Mínimo 1, máximo 1000.",
+    "scanIntervalHint": "Padrão 1. Mínimo 1, máximo 120.",
     "maxTabs": "Guias de plugins visíveis",
     "maxTabsHint": "Padrão 5. Mínimo 1, máximo 10.",
     "ranges": "Faixas de portas por servidor (uma por linha: IP:porta_inicial-porta_final)",
@@ -142,7 +138,7 @@
     "addMonitor": "Adicionar ao monitor",
     "removeMonitor": "Remover",
     "pluginsTitle": "Plugins (Título + Arquivo)",
-    "pluginsHint": "Os arquivos são carregados de /data/plugins/. Adicione, edite ou remova os pares.",
+    "pluginsHint": "Os arquivos são carregados de /data/plugins/. Extensões aceitas: .py e .html. Máximo de 5 plugins.",
     "pluginAdd": "Adicionar plugin",
     "usersTitle": "Usuários do painel",
     "userName": "usuário",
@@ -169,7 +165,27 @@
     "rotateToken": "Gerar novo token",
     "inUse": "Em uso agora",
     "noDedicated": "Nenhum servidor com faixa dedicada.",
-    "noRemote": "Nenhum NAS remoto enviou dados ainda."
+    "noRemote": "Nenhum NAS remoto enviou dados ainda.",
+    "serversPerRow": "Servidores por linha",
+    "serversPerRowHint": "Padrão 3. Escolha 1, 2 ou 3 cards por linha.",
+    "serversTitle": "Servidores",
+    "serversHint": "Cadastre servidores um a um. Portas / Faixas aceita valores mistos, por exemplo 9700-9799, 11500, 10450, 21000-21010.",
+    "serverName": "Nome",
+    "serverIp": "IP",
+    "serverPorts": "Portas / Faixas",
+    "serverAdd": "Adicionar servidor",
+    "serverEdit": "Editar",
+    "pluginLimit": "Você já tem 5 plugins. Remova um antes de adicionar outro.",
+    "pluginFileHint": "Arquivos aceitos: .py ou .html",
+    "localTruenas": "Chave de API do TrueNAS local (opcional)",
+    "localTruenasHint": "Conecta em https://127.0.0.1 para saúde ZFS, lista de apps TrueNAS e reboot/upgrade local.",
+    "meshTitle": "Enviar os dados deste servidor para…",
+    "meshHint": "Cadastre a URL ou IP de destino e a Agent Key copiada daquele servidor. Funciona na LAN e via HTTPS / Cloudflare Tunnel.",
+    "meshDest": "URL/IP de destino",
+    "meshKey": "Agent Key",
+    "meshAdd": "Adicionar destino",
+    "incomingKey": "Incoming Agent Key",
+    "incomingHint": "Copie esta chave em outro Monitor NAS para que ele envie dados para cá."
   },
   "src": {
     "manual": "manual",
@@ -177,5 +193,37 @@
     "banner": "banner",
     "default": "padrão",
     "server": "servidor"
+  },
+  "pdf": {
+    "title": "Relatório de Diagnóstico — Servidores NAS",
+    "subtitle": "Monitor NAS · Visão geral da infraestrutura",
+    "issued": "Emitido em",
+    "by": "Por",
+    "lastScan": "Último scan",
+    "kpiOnline": "SERVIDORES ONLINE",
+    "kpiPorts": "PORTAS ABERTAS",
+    "kpiPortsSub": "nos NAS monitorados",
+    "kpiAlerts": "ALERTAS DO SISTEMA",
+    "kpiAlertsOn": "ativos agora",
+    "kpiAlertsOff": "nenhum alerta",
+    "kpiDisks": "SAÚDE DOS HDS",
+    "kpiDisksSub": "%d saudáveis / %d total",
+    "kpiDisksNone": "sem leitura",
+    "remote": "Remoto",
+    "host": "Host",
+    "range": "Faixa",
+    "remotePush": "NAS remoto (push)",
+    "lastPush": "Último envio",
+    "localRead": "Leitura local",
+    "latency": "Latência",
+    "dedicated": "Servidor dedicado",
+    "temp": "TEMPERATURA",
+    "link": "LINK DE REDE",
+    "traffic": "TRÁFEGO (DOWN / UP)",
+    "load": "CARGA (LOAD)",
+    "openPorts": "PORTAS ABERTAS",
+    "remoteStale": "Agente remoto sem envio há mais de 60 s (dados abaixo são do último envio).",
+    "noReply": "Servidor sem resposta na última verificação.",
+    "appPorts": "Portas de apps/containers"
   }
 }

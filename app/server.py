@@ -43,7 +43,7 @@ DATA_DIR = os.path.abspath(os.environ.get("DATA_DIR", "/data"))
 CONFIG_DIR = os.path.join(DATA_DIR, "config")
 HISTORY_DIR = os.path.join(DATA_DIR, "history")
 # BSL-43: versão do sistema Monitor NAS (exibida no cabeçalho e no card do host)
-MONITOR_VERSION = os.environ.get("MONITOR_VERSION", "1.2.0")
+MONITOR_VERSION = os.environ.get("MONITOR_VERSION", "1.3.0")
 CONFIG_PATH = os.path.join(CONFIG_DIR, "config.json")
 LAST_SCAN_PATH = os.path.join(HISTORY_DIR, "last_scan.json")
 INDEX_PATH = os.path.join(APP_DIR, "index.html")
@@ -127,7 +127,9 @@ NON_WEB_PORTS = {21, 22, 23, 25, 53, 110, 139, 143, 445, 515, 548, 554, 631,
 
 DEFAULT_IP_RANGES = {}
 DEFAULT_ALIASES = {}
-CONFIG_VERSION = 3
+CONFIG_VERSION = 4
+CONFIG_DIR = os.path.join(DATA_DIR, "config")
+PUSH_DESTINATIONS_PATH = os.path.join(CONFIG_DIR, "push_destinations.json")
 
 DEFAULT_CONFIG = {
     "version": CONFIG_VERSION,
@@ -136,14 +138,18 @@ DEFAULT_CONFIG = {
     "host_aliases": dict(DEFAULT_ALIASES),
     "port_labels": {},
     "ip_ranges": json.loads(json.dumps(DEFAULT_IP_RANGES)),
+    "ip_ports": {},
+    "servers": [],
     "truenas_keys": {},
     "nas_color_schemes": None,
     "nas_color_map": {},
     "device_links": {},
     "scan_interval_min": runtime_cfg.SCAN_INTERVAL_MIN_DEFAULT,
-    "max_plugin_tabs": runtime_cfg.MAX_PLUGIN_TABS_DEFAULT,
+    "max_plugin_tabs": runtime_cfg.MAX_PLUGIN_TABS,
+    "servers_per_row": runtime_cfg.SERVERS_PER_ROW_DEFAULT,
     "plugins": [dict(x) for x in runtime_cfg.DEFAULT_PLUGINS],
     "monitored_devices": [],
+    "push_destinations": [],
 }
 
 _lock = threading.RLock()
@@ -249,11 +255,91 @@ def _valid_range(v):
         return False
 
 
+def dedicated_ips_of(cfg):
+    ips = []
+    seen = set()
+    for s in (cfg or {}).get("servers") or []:
+        ip = s.get("ip") if isinstance(s, dict) else None
+        if ip and ip not in seen:
+            seen.add(ip)
+            ips.append(ip)
+    if not ips:
+        for ip in ((cfg or {}).get("ip_ranges") or {}):
+            if ip not in seen:
+                seen.add(ip)
+                ips.append(ip)
+    return ips
+
+
+def is_nas_ip(cfg, ip):
+    return ip in dedicated_ips_of(cfg)
+
+
+def ports_for_ip(cfg, ip):
+    ports_map = (cfg or {}).get("ip_ports") or {}
+    if ip in ports_map:
+        return list(ports_map.get(ip) or [])
+    for s in (cfg or {}).get("servers") or []:
+        if isinstance(s, dict) and s.get("ip") == ip:
+            return list(s.get("port_list") or [])
+    rng = ((cfg or {}).get("ip_ranges") or {}).get(ip)
+    if isinstance(rng, (list, tuple)) and len(rng) >= 2 and rng[0] and rng[1]:
+        try:
+            a, b = int(rng[0]), int(rng[1])
+            if 1 <= a <= b <= 65535:
+                return list(range(a, b + 1))
+        except Exception:
+            return []
+    return []
+
+
+def _ensure_local_server(servers):
+    servers = list(servers or [])
+    local_ip = LOCAL_IP
+    found = None
+    for s in servers:
+        if s.get("local") or s.get("ip") == local_ip:
+            found = s
+            break
+    if found:
+        found["local"] = True
+        if not found.get("name"):
+            found["name"] = runtime_cfg.derive_node_name()
+        return servers, False
+    name = runtime_cfg.derive_node_name()
+    entry = runtime_cfg.sanitize_server_entry({
+        "name": name,
+        "ip": local_ip,
+        "ports": "",
+        "local": True,
+    })
+    if entry:
+        servers.insert(0, entry)
+        return servers, True
+    return servers, False
+
+
+def _apply_servers_to_cfg(out, servers):
+    servers, _ = _ensure_local_server(servers)
+    ranges, port_map = runtime_cfg.derive_ip_maps(servers)
+    out["servers"] = servers
+    out["ip_ranges"] = {ip: span for ip, span in ranges.items() if span}
+    out["ip_ports"] = port_map
+    aliases = dict(out.get("host_aliases") or {})
+    for s in servers:
+        if s.get("name"):
+            aliases[s["ip"]] = s["name"]
+    out["host_aliases"] = aliases
+    return out
+
+
 def load_config():
     os.makedirs(DATA_DIR, exist_ok=True); os.makedirs(CONFIG_DIR, exist_ok=True); os.makedirs(HISTORY_DIR, exist_ok=True)
     if not os.path.exists(CONFIG_PATH):
-        save_config(DEFAULT_CONFIG)
-        return json.loads(json.dumps(DEFAULT_CONFIG))
+        fresh = json.loads(json.dumps(DEFAULT_CONFIG))
+        _apply_servers_to_cfg(fresh, [])
+        save_config(fresh)
+        return json.loads(json.dumps(fresh))
     try:
         with open(CONFIG_PATH, "r", encoding="utf-8") as f:
             cfg = json.load(f)
@@ -269,10 +355,10 @@ def load_config():
         if k in cfg and isinstance(cfg[k], type(out[k])):
             out[k] = cfg[k]
     changed = False
-    if isinstance(cfg.get("ip_ranges"), dict):
-        out["ip_ranges"] = {ip: [int(v[0]), int(v[1])] for ip, v in cfg["ip_ranges"].items() if _valid_range(v)}
-    else:
-        changed = True  # migração: adiciona faixas padrão
+    servers = runtime_cfg.sanitize_servers(cfg.get("servers"))
+    if not servers and isinstance(cfg.get("ip_ranges"), dict):
+        servers = runtime_cfg.servers_from_legacy_ranges(cfg.get("ip_ranges"), cfg.get("host_aliases") or {})
+        changed = True
     if int(cfg.get("version") or 1) < CONFIG_VERSION:
         for ip, alias in DEFAULT_ALIASES.items():
             out["host_aliases"].setdefault(ip, alias)
@@ -297,17 +383,25 @@ def load_config():
             out["scan_interval_min"] = runtime_cfg.SCAN_INTERVAL_MIN_DEFAULT
     else:
         out["scan_interval_min"] = runtime_cfg.SCAN_INTERVAL_MIN_DEFAULT
-    if "max_plugin_tabs" in cfg:
-        out["max_plugin_tabs"] = runtime_cfg.clamp_max_plugin_tabs(cfg.get("max_plugin_tabs"))
-    elif os.environ.get("MAX_PLUGIN_TABS"):
-        out["max_plugin_tabs"] = runtime_cfg.clamp_max_plugin_tabs(os.environ.get("MAX_PLUGIN_TABS"))
-    else:
-        out["max_plugin_tabs"] = runtime_cfg.MAX_PLUGIN_TABS_DEFAULT
+    out["max_plugin_tabs"] = runtime_cfg.MAX_PLUGIN_TABS
+    out["servers_per_row"] = runtime_cfg.clamp_servers_per_row(cfg.get("servers_per_row"))
     if "plugins" in cfg:
         out["plugins"] = runtime_cfg.sanitize_plugins(cfg.get("plugins"), fallback_env=False)
     else:
         out["plugins"] = runtime_cfg.sanitize_plugins(None, fallback_env=True)
     out["monitored_devices"] = runtime_cfg.sanitize_monitored_devices(cfg.get("monitored_devices"))
+    try:
+        import mesh
+        dests = mesh.load_destinations(CONFIG_DIR)
+        if not dests:
+            dests = runtime_cfg.sanitize_push_destinations(cfg.get("push_destinations"))
+        out["push_destinations"] = dests
+    except Exception:
+        out["push_destinations"] = runtime_cfg.sanitize_push_destinations(cfg.get("push_destinations"))
+    before_local = [s.get("ip") for s in servers]
+    _apply_servers_to_cfg(out, servers)
+    if LOCAL_IP not in before_local:
+        changed = True
     out["version"] = CONFIG_VERSION
     if changed:
         try:
@@ -1717,7 +1811,7 @@ def metrics_loop():
             if time.time() - remote_last >= REMOTE_TTL:
                 remote_last = time.time()
                 cfg = load_config()
-                ranges = cfg.get("ip_ranges") or {}
+                ranges = {ip: True for ip in dedicated_ips_of(cfg)}
                 keys = cfg.get("truenas_keys") or {}
                 targets = [ip for ip in sorted(ranges, key=ip_key) if ip != LOCAL_IP]
 
@@ -1865,7 +1959,7 @@ def is_allowed_ip(ip):
         nets = effective_subnets(cfg)
         if any(a in n for n in nets):
             return True
-        if ip in (cfg.get("ip_ranges") or {}) or ip == LOCAL_IP or a.is_loopback:
+        if is_nas_ip(cfg, ip) or ip == LOCAL_IP or a.is_loopback:
             return True
         with _lock:
             return any(h.get("ip") == ip for h in _state["hosts"])
@@ -2101,8 +2195,10 @@ def scan_once(trigger="auto"):
         if trigger == "manual":
             invalidate_all_apps(cfg)
         nets = effective_subnets(cfg)
-        ranges = {ip: list(v) for ip, v in (cfg.get("ip_ranges") or {}).items()}
-        dedicated = sorted(ranges.keys(), key=ip_key)
+        ranges = {ip: list(v) if isinstance(v, (list, tuple)) else [] for ip, v in (cfg.get("ip_ranges") or {}).items()}
+        dedicated = sorted(dedicated_ips_of(cfg), key=ip_key)
+        for ip in dedicated:
+            ranges.setdefault(ip, [])
         dmap, dinfo = docker_ports()
         lsock, linfo = local_listening()
 
@@ -2176,8 +2272,8 @@ def scan_once(trigger="auto"):
             if ip == LOCAL_IP and linfo["available"]:
                 continue  # local: lido de /proc/net + Docker + connect em 127.0.0.1
             ports = set(COMMON_PORTS) | set(extra)
-            if ip in ranges:
-                ports |= set(range(ranges[ip][0], ranges[ip][1] + 1))
+            if ip in dedicated:
+                ports |= set(ports_for_ip(cfg, ip))
             elif ip == LOCAL_IP:
                 pass
             if ip == LOCAL_IP:
@@ -2203,9 +2299,10 @@ def scan_once(trigger="auto"):
                 if ip in ded_done:
                     return
                 n = len(ded_done)
-                a, b = ranges[ip]
+                spec = ports_for_ip(cfg, ip)
+                label = ("%d ports" % len(spec)) if spec else "no ports yet"
                 prog_set("dedicados", "Escaneando servidores",
-                         "Escaneando %s — faixa %d–%d TCP/UDP (%d/%d servidores)" % (ip, a, b, min(n + 1, len(ded_in)), len(ded_in)),
+                         "Escaneando %s — %s TCP/UDP (%d/%d servidores)" % (ip, label, min(n + 1, len(ded_in)), len(ded_in)),
                          n, max(1, len(ded_in)))
             elif ip != LOCAL_IP:
                 prog_set("outros", "Verificando outros dispositivos",
@@ -2232,8 +2329,8 @@ def scan_once(trigger="auto"):
                 tcp_map[LOCAL_IP] |= lsock["tcp"]
                 udp_map[LOCAL_IP] |= lsock["udp"]
                 cand = set(COMMON_PORTS) | set(extra)
-                if LOCAL_IP in ranges:
-                    cand |= set(range(ranges[LOCAL_IP][0], ranges[LOCAL_IP][1] + 1))
+                if LOCAL_IP in dedicated:
+                    cand |= set(ports_for_ip(cfg, LOCAL_IP))
                 cand -= tcp_map[LOCAL_IP]
                 with cf.ThreadPoolExecutor(max_workers=MAX_WORKERS) as ex:
                     for p, ok in zip(sorted(cand), ex.map(lambda p: tcp_open("127.0.0.1", p), sorted(cand))):
@@ -2253,8 +2350,8 @@ def scan_once(trigger="auto"):
         for ip in sorted(scan_hosts, key=ip_key):
             if ip == LOCAL_IP and linfo["available"]:
                 continue
-            if ip in ranges:
-                ups = set(range(ranges[ip][0], ranges[ip][1] + 1)) | set(COMMON_UDP_PORTS)
+            if ip in dedicated:
+                ups = set(ports_for_ip(cfg, ip)) | set(COMMON_UDP_PORTS)
             else:
                 ups = set(COMMON_UDP_PORTS)
             for p in sorted(ups):
@@ -2265,10 +2362,11 @@ def scan_once(trigger="auto"):
             udp_per_ip[ip] = udp_per_ip.get(ip, 0) + 1
         if ded_in:
             first = ded_in[0]
-            if first in ranges:
-                a, b = ranges[first]
+            if first in dedicated:
+                spec = ports_for_ip(cfg, first)
+                label = ("%d ports" % len(spec)) if spec else "no ports yet"
                 prog_set("dedicados", "Escaneando servidores",
-                         "Escaneando %s — faixa %d–%d TCP/UDP (1/%d servidores)" % (first, a, b, len(ded_in)), 0, len(ded_in))
+                         "Escaneando %s — %s TCP/UDP (1/%d servidores)" % (first, label, len(ded_in)), 0, len(ded_in))
         with cf.ThreadPoolExecutor(max_workers=MAX_WORKERS) as ex:
             futs = {ex.submit(udp_responds, ip, p): (ip, p) for ip, p in udp_jobs}
             for fut in cf.as_completed(futs):
@@ -2285,9 +2383,10 @@ def scan_once(trigger="auto"):
                         n = len(ded_done)
                         if n < len(ded_in):
                             nxt = [x for x in ded_in if x not in ded_done][0]
-                            a, b = ranges[nxt]
+                            spec = ports_for_ip(cfg, nxt)
+                            label = ("%d ports" % len(spec)) if spec else "no ports yet"
                             prog_set("dedicados", "Escaneando servidores",
-                                     "Escaneando %s — faixa %d–%d TCP/UDP (%d/%d servidores)" % (nxt, a, b, n + 1, len(ded_in)),
+                                     "Escaneando %s — %s TCP/UDP (%d/%d servidores)" % (nxt, label, n + 1, len(ded_in)),
                                      n, len(ded_in))
                         else:
                             prog_set("dedicados", "Escaneando servidores",
@@ -2504,7 +2603,7 @@ _recover_notify_hits = []
 
 def _watch_targets():
     cfg = load_config()
-    ranges = cfg.get("ip_ranges") or {}
+    ranges = {ip: True for ip in dedicated_ips_of(cfg)}
     ips = set(ip for ip in ranges if ip != LOCAL_IP)
     with _metrics_lock:
         ips |= set(ip for ip in (_metrics.get("remote") or {}) if ip != LOCAL_IP)
@@ -3760,7 +3859,7 @@ def _tg_check_services(hosts, docker_info, cfg=None):
     if cfg is None:
         cfg = load_config()
     aliases = cfg.get("host_aliases") or {}
-    ranges = cfg.get("ip_ranges") or DEFAULT_IP_RANGES
+    ranges = {ip: True for ip in dedicated_ips_of(cfg)} or DEFAULT_IP_RANGES
     ts = now_local().strftime("%d/%m/%Y %H:%M")
     msgs = []
 
@@ -6415,7 +6514,7 @@ def classify_device(h):
 
 def build_state(authenticated=False):
     cfg = load_config()
-    ranges = cfg.get("ip_ranges") or {}
+    ranges = {ip: (cfg.get("ip_ranges") or {}).get(ip) or [] for ip in dedicated_ips_of(cfg)}
     with _lock:
         st = json.loads(json.dumps(_state))
     ha = cfg.get("host_aliases") or {}
@@ -6468,13 +6567,15 @@ def build_state(authenticated=False):
                 p["name"] = ("UDP %d" % p["port"]) if (p["udp"] and not p["tcp"]) else ("Porta %d" % p["port"])
                 p["source"] = "desconhecido"
             used.add(p["port"])
-        if ip in ranges and scanned:
-            a, b = ranges[ip]
-            free = [p for p in range(a, b + 1) if p not in used]
-            h["free"] = {"start": a, "end": b, "total": b - a + 1, "free_count": len(free),
-                         "used_count": (b - a + 1) - len(free), "free": free,
-                         "used": sorted(p for p in used if a <= p <= b),
+        spec_ports = ports_for_ip(cfg, ip) if ip in ranges else []
+        if ip in ranges and scanned and spec_ports:
+            a, b = min(spec_ports), max(spec_ports)
+            free = [p for p in spec_ports if p not in used]
+            h["free"] = {"start": a, "end": b, "total": len(spec_ports), "free_count": len(free),
+                         "used_count": len(spec_ports) - len(free), "free": free,
+                         "used": sorted(p for p in used if p in set(spec_ports)),
                          "reliable": bool(h.get("online")) or ip == LOCAL_IP}
+            h["ports_spec"] = next((s.get("ports") for s in (cfg.get("servers") or []) if s.get("ip") == ip), "")
         else:
             h["free"] = None
 
@@ -6516,7 +6617,9 @@ def build_state(authenticated=False):
     st["local_ip"] = LOCAL_IP
     st["interval_sec"] = current_scan_interval_sec()
     st["scan_interval_min"] = runtime_cfg.clamp_scan_interval_min(cfg.get("scan_interval_min"))
-    st["max_plugin_tabs"] = runtime_cfg.clamp_max_plugin_tabs(cfg.get("max_plugin_tabs"))
+    st["max_plugin_tabs"] = runtime_cfg.MAX_PLUGIN_TABS
+    st["servers_per_row"] = runtime_cfg.clamp_servers_per_row(cfg.get("servers_per_row"))
+    st["servers"] = runtime_cfg.public_servers(cfg.get("servers") or []) if authenticated else []
     st["subnets_config"] = (cfg.get("subnets") or []) if authenticated else []
     st["subnets_effective"] = [str(n) for n in effective_subnets(cfg)]
     st["extra_ports"] = (cfg.get("extra_ports") or []) if authenticated else []
@@ -6572,55 +6675,65 @@ def build_state(authenticated=False):
 
 
 def parse_ip_ranges(val):
-    """Aceita dict {ip:[a,b]} ou texto 'IP inicio-fim' (uma por linha / vírgula)."""
-    out = {}
-    items = []
+    """Accepts dict {ip:[a,b]}, legacy text, or mixed Ports / Ranges per IP."""
+    servers = parse_servers_payload(val)
+    ranges, _ = runtime_cfg.derive_ip_maps(servers)
+    return {ip: span for ip, span in ranges.items() if span}
+
+
+def parse_servers_payload(val):
+    """Normalize servers from list, dict of ranges, or legacy line text."""
+    if isinstance(val, list):
+        out = []
+        seen = set()
+        for item in val:
+            if not isinstance(item, dict):
+                raise ValueError("Each server must be an object with name, IP and Ports / Ranges.")
+            ip = runtime_cfg.sanitize_ipv4(item.get("ip"))
+            if not ip:
+                raise ValueError("Invalid IP: %s" % (item.get("ip"),))
+            try:
+                spec, ports = runtime_cfg.parse_ports_spec(item.get("ports"), allow_empty=True)
+            except ValueError as e:
+                raise ValueError(str(e))
+            name = str(item.get("name") or "").strip()[:80] or (runtime_cfg.DEFAULT_SERVER_NAME if item.get("local") else ip)
+            if ip in seen:
+                raise ValueError("Duplicate server IP: %s" % ip)
+            seen.add(ip)
+            out.append({
+                "name": name,
+                "ip": ip,
+                "ports": spec,
+                "port_list": ports,
+                "local": bool(item.get("local")) or ip == LOCAL_IP,
+            })
+        return out
     if isinstance(val, dict):
-        items = list(val.items())
-    else:
-        for ln in re.split(r"[\n;,]+", str(val or "")):
-            ln = ln.strip()
-            if not ln:
-                continue
-            m = re.match(r"^(\d{1,3}(?:\.\d{1,3}){3})\s*[:\s=]+\s*(\d+)\s*(?:-|a|–|até)\s*(\d+)\s*$", ln, re.I)
-            if not m:
-                m = re.match(r"^(\S+)\s*(?:[=>:]+|\s)\s*(\d+)\s*(?:-|a|–|até)\s*(\d+)\s*$", ln, re.I)
-            if not m:
-                raise ValueError("Linha inválida: %s (use: 10.0.0.10:9100-9199)" % ln)
-            items.append((m.group(1), [m.group(2), m.group(3)]))
-    for ip, v in items:
-        ip = str(ip).strip()
-        try:
-            a = ipaddress.ip_address(ip)
-            assert a.version == 4
-        except Exception:
-            raise ValueError("IP inválido: %s" % ip)
-        if not _valid_range(v):
-            raise ValueError("Faixa inválida para %s (1-65535, início <= fim, máx. 1001 portas)" % ip)
-        out[ip] = [int(v[0]), int(v[1])]
-    return out
+        return runtime_cfg.servers_from_legacy_ranges(val)
+    servers = []
+    text = str(val or "").strip()
+    if not text:
+        return servers
+    for ln in re.split(r"[\n]+", text):
+        ln = ln.strip()
+        if not ln:
+            continue
+        m = re.match(r"^(\d{1,3}(?:\.\d{1,3}){3})\s*[:\s=]+\s*(.+)$", ln)
+        if not m:
+            raise ValueError("Invalid line: %s (use IP and Ports / Ranges)" % ln)
+        ip = runtime_cfg.sanitize_ipv4(m.group(1))
+        if not ip:
+            raise ValueError("Invalid IP: %s" % m.group(1))
+        spec, ports = runtime_cfg.parse_ports_spec(m.group(2), allow_empty=True)
+        servers.append({
+            "name": ip,
+            "ip": ip,
+            "ports": spec,
+            "port_list": ports,
+            "local": ip == LOCAL_IP,
+        })
+    return servers
 
-
-
-# ---------------------------------------------------------------------------
-# Storj — painel de nós (aba Storj, somente autenticado)
-# Lista equivalente ao storj-data.php original (68 nós em NAS1/NAS3/NAS7/NAS8, donos J/E).
-# ---------------------------------------------------------------------------
-# BSL-44: lista de contas Storj fica fora do código, em data/storj.json (fácil de editar).
-# O arquivo é relido automaticamente quando muda (cache por mtime/tamanho): não precisa reiniciar o container.
-STORJ_ACCOUNTS_PATH = os.path.join(DATA_DIR, "storj.json")
-
-
-def get_storj(force=False):
-    """Delega ao plugin Storj (plugins/storj.py)."""
-    try:
-        from plugins import get_manager
-        plug = get_manager().plugins.get("storj")
-        if plug and hasattr(plug.module, "get_storj"):
-            return plug.module.get_storj(force=force)
-    except Exception as e:
-        log("storj plugin:", type(e).__name__)
-    return {"ok": False, "error": "Plugin Storj indisponível.", "nodes": [], "total": 0}
 
 
 # ---------------------------------------------------------------------------
@@ -8363,20 +8476,30 @@ class Handler(BaseHTTPRequestHandler):
                 return
             cfg = load_config()
             ranges = cfg.get("ip_ranges") or {}
-            ded_order = sorted(ranges.keys(), key=ip_key)
+            ded_order = sorted(dedicated_ips_of(cfg), key=ip_key)
+            import mesh
+            dests = mesh.load_destinations(CONFIG_DIR)
             return self._send(200, {
                 "ok": True,
                 "subnets": cfg.get("subnets") or [],
                 "subnets_effective": [str(n) for n in effective_subnets(cfg)],
                 "extra_ports": cfg.get("extra_ports") or [],
-                "ip_ranges": {ip: ranges[ip] for ip in ded_order},
+                "ip_ranges": {ip: ranges[ip] for ip in ranges},
+                "servers": runtime_cfg.public_servers(cfg.get("servers") or []),
                 "truenas_keys": truenas_public(cfg),
+                "local_truenas_configured": bool(((cfg.get("truenas_keys") or {}).get(LOCAL_IP) or {}).get("key")
+                                                 or ((cfg.get("truenas_keys") or {}).get("127.0.0.1") or {}).get("key")),
                 "telegram": (lambda tg: {"configured": bool(tg), "enabled": bool(tg and tg.get("enabled", True)), "chat_id": tg.get("chat_id") if tg else None})(_load_telegram()),
                 "nas_colors": __import__("nas_colors").public_payload(cfg),
                 "scan_interval_min": runtime_cfg.clamp_scan_interval_min(cfg.get("scan_interval_min")),
-                "max_plugin_tabs": runtime_cfg.clamp_max_plugin_tabs(cfg.get("max_plugin_tabs")),
+                "max_plugin_tabs": runtime_cfg.MAX_PLUGIN_TABS,
+                "servers_per_row": runtime_cfg.clamp_servers_per_row(cfg.get("servers_per_row")),
                 "plugins": runtime_cfg.sanitize_plugins(cfg.get("plugins"), fallback_env=False),
                 "monitored_devices": runtime_cfg.sanitize_monitored_devices(cfg.get("monitored_devices")),
+                "incoming_agent_key": _remote_load_token(create=True),
+                "push_url": self._remote_push_url(),
+                "push_destinations": mesh.public_destinations(dests),
+                "mesh_status": mesh.status_snapshot(),
             })
         if path == "/api/discover":
             _, sess = self._require_auth(check_csrf=False)
@@ -8402,7 +8525,10 @@ class Handler(BaseHTTPRequestHandler):
             _, sess = self._require_auth(check_csrf=False)
             if not sess:
                 return
-            return self._send(200, {"ok": True, "users": _list_users_public()})
+            users = _list_users_public()
+            if users:
+                users = users[:1]
+            return self._send(200, {"ok": True, "users": users, "single_user": True})
         if path == "/api/config/export":
             _, sess = self._require_auth(check_csrf=False)
             if not sess:
@@ -8429,7 +8555,9 @@ class Handler(BaseHTTPRequestHandler):
                     "diag_fresh_window_sec": DIAG_FRESH_SEC,
                 })
             try:
-                pdf, now = build_diagnostics_pdf(generated_by=sess["username"])
+                q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+                lang = (q.get("lang") or [""])[0] or self.headers.get("X-Monitor-Lang") or ""
+                pdf, now = build_diagnostics_pdf(generated_by=sess["username"], lang=lang)
             except Exception as e:
                 log("erro diagnóstico pdf:", repr(e))
                 return self._send(500, {"ok": False, "error": "Falha ao gerar o diagnóstico: %s" % str(e)[:120]})
@@ -8437,35 +8565,24 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "application/pdf")
             self.send_header("Content-Length", str(len(pdf)))
-            self.send_header("Content-Disposition", 'attachment; filename="diagnostico-nas-%s.pdf"' % now.strftime("%Y%m%d-%H%M"))
+            self.send_header("Content-Disposition", 'attachment; filename="monitor-nas-diagnostics-%s.pdf"' % now.strftime("%Y%m%d-%H%M"))
             self._sec_headers("no-store")
             self.end_headers()
             self.wfile.write(pdf)
             return
-        if path == "/api/storj":
-            _, sess = self._require_auth(check_csrf=False)
-            if not sess:
-                return
-            q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
-            force = (q.get("refresh") or [""])[0] in ("1", "true", "yes")
-            try:
-                return self._send(200, get_storj(force=force))
-            except Exception as e:
-                log("erro storj:", repr(e))
-                return self._send(500, {"ok": False, "error": "Falha ao coletar dados dos nós Storj."})
         if path == "/api/agent/version":
             return self._agent_endpoint(False)
         if path == "/api/agent/script":
             return self._agent_endpoint(True)
         if path == "/health":
-            return self._send(200, {"ok": True, "role": "central", "mode": "host", "version": MONITOR_VERSION})
+            return self._send(200, {"ok": True, "role": "host", "mode": "mesh", "version": MONITOR_VERSION})
         if path == "/api/i18n":
             try:
                 from i18n import SUPPORTED, DEFAULT_LANGUAGE, detect_from_accept, load_locale, normalize_lang
                 q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
                 lang = (q.get("lang") or [""])[0]
                 if not lang:
-                    lang = detect_from_accept(self.headers.get("Accept-Language"))
+                    lang = DEFAULT_LANGUAGE
                 lang = normalize_lang(lang)
                 return self._send(200, {"ok": True, "lang": lang, "default": DEFAULT_LANGUAGE,
                                         "supported": list(SUPPORTED), "strings": load_locale(lang)})
@@ -8482,7 +8599,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 from plugins import get_manager
                 cfg = load_config()
-                max_tabs = runtime_cfg.clamp_max_plugin_tabs(cfg.get("max_plugin_tabs"))
+                max_tabs = runtime_cfg.MAX_PLUGIN_TABS
                 return self._send(200, get_manager().list_public(max_tabs))
             except Exception as e:
                 return self._send(500, {"ok": False, "error": str(e)[:120]})
@@ -8731,7 +8848,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(code, resp)
             target = str(b.get("ip") or "").strip()
             cfg = load_config()
-            ranges = cfg.get("ip_ranges") or {}
+            ranges = {ip: True for ip in dedicated_ips_of(cfg)}
             if b.get("confirm") is not True:
                 _audit("nas_reboot", sess["username"], ip, "target=%s result=sem_confirmacao" % target[:40])
                 return self._send(400, {"ok": False, "error": "Confirmação obrigatória para reiniciar o NAS."})
@@ -8791,7 +8908,7 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     target = str(b.get("ip") or "").strip()
                     cfg = load_config()
-                    if target not in (cfg.get("ip_ranges") or {}):
+                    if not is_nas_ip(cfg, target):
                         return self._send(400, {"ok": False, "error": "Este IP não é um dos servidores NAS configurados."})
                     avail, tn = _local_available_upgrades(target, cfg)
                     if avail is None:
@@ -8837,7 +8954,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(code, resp)
             target = str(b.get("ip") or "").strip()
             cfg = load_config()
-            ranges = cfg.get("ip_ranges") or {}
+            ranges = {ip: True for ip in dedicated_ips_of(cfg)}
 
             def _deny(code, msg, result):
                 _audit("app_upgrade", sess["username"], ip, "target=%s app=%s result=%s" % (target[:40], app_name[:60], result))
@@ -8946,19 +9063,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             b = self._json_body() or {}
             action = str(b.get("action") or "add").strip().lower()
-            if action == "add":
-                err = _add_user(b.get("username"), b.get("password"), b.get("role") or "admin")
-                if err:
-                    return self._send(400, {"ok": False, "error": err})
-                _audit("user_add", sess["username"], ip, "user=%s" % b.get("username"))
-                return self._send(200, {"ok": True, "users": _list_users_public()})
-            if action in ("remove", "delete"):
-                err = _remove_user(b.get("username"), sess.get("username"))
-                if err:
-                    return self._send(400, {"ok": False, "error": err})
-                _audit("user_remove", sess["username"], ip, "user=%s" % b.get("username"))
-                return self._send(200, {"ok": True, "users": _list_users_public()})
-            return self._send(400, {"ok": False, "error": "Ação inválida."})
+            return self._send(400, {"ok": False, "error": "This install has a single user (ADMIN_USER / ADMIN_PASSWORD)."})
 
         if path == "/api/config/import":
             _, sess = self._require_auth(check_csrf=True)
@@ -9097,11 +9202,27 @@ class Handler(BaseHTTPRequestHandler):
                         if p not in clean:
                             clean.append(p)
                     cfg["extra_ports"] = sorted(clean)[:200]
-                if "ip_ranges" in b:
+                if "servers" in b or "ip_ranges" in b:
                     try:
-                        cfg["ip_ranges"] = parse_ip_ranges(b.get("ip_ranges"))
+                        payload = b.get("servers") if "servers" in b else b.get("ip_ranges")
+                        servers = parse_servers_payload(payload)
+                        _apply_servers_to_cfg(cfg, servers)
                     except ValueError as e:
                         return self._send(400, {"ok": False, "error": str(e)})
+                if "local_truenas_key" in b:
+                    tk = dict(cfg.get("truenas_keys") or {})
+                    key = str(b.get("local_truenas_key") or "").strip()
+                    if b.get("local_truenas_remove") or key == "":
+                        if b.get("local_truenas_remove"):
+                            tk.pop(LOCAL_IP, None)
+                            tk.pop("127.0.0.1", None)
+                    elif key:
+                        if len(key) > 512:
+                            return self._send(400, {"ok": False, "error": "API Key too long"})
+                        rec = {"key": key, "scheme": "https", "port": 443}
+                        tk[LOCAL_IP] = rec
+                        tk["127.0.0.1"] = rec
+                    cfg["truenas_keys"] = tk
                 if isinstance(b.get("truenas_keys"), dict):
                     tk = dict(cfg.get("truenas_keys") or {})
                     for target_ip, v in b["truenas_keys"].items():
@@ -9150,12 +9271,31 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(400, {"ok": False, "error": str(e)})
                 if "scan_interval_min" in b:
                     cfg["scan_interval_min"] = runtime_cfg.clamp_scan_interval_min(b.get("scan_interval_min"))
-                if "max_plugin_tabs" in b:
-                    cfg["max_plugin_tabs"] = runtime_cfg.clamp_max_plugin_tabs(b.get("max_plugin_tabs"))
+                cfg["max_plugin_tabs"] = runtime_cfg.MAX_PLUGIN_TABS
+                if "servers_per_row" in b:
+                    cfg["servers_per_row"] = runtime_cfg.clamp_servers_per_row(b.get("servers_per_row"))
                 if "plugins" in b:
-                    cfg["plugins"] = runtime_cfg.sanitize_plugins(b.get("plugins"), fallback_env=False)
+                    plugins = runtime_cfg.sanitize_plugins(b.get("plugins"), fallback_env=False)
+                    if len(b.get("plugins") or []) > runtime_cfg.MAX_PLUGIN_TABS:
+                        return self._send(400, {"ok": False, "error": "A maximum of 5 plugins is allowed."})
+                    cfg["plugins"] = plugins
                 if "monitored_devices" in b:
                     cfg["monitored_devices"] = runtime_cfg.sanitize_monitored_devices(b.get("monitored_devices"))
+                if "push_destinations" in b:
+                    import mesh
+                    incoming = b.get("push_destinations") or []
+                    existing = {d.get("id"): d for d in mesh.load_destinations(CONFIG_DIR)}
+                    merged = []
+                    if isinstance(incoming, list):
+                        for item in incoming:
+                            if not isinstance(item, dict):
+                                continue
+                            rec = dict(item)
+                            if not rec.get("agent_key") and rec.get("id") in existing:
+                                rec["agent_key"] = existing[rec["id"]].get("agent_key")
+                            merged.append(rec)
+                    dests = mesh.save_destinations(CONFIG_DIR, merged)
+                    cfg["push_destinations"] = dests
                 save_config(cfg)
             _audit("config_update", sess["username"], ip)
             try:
@@ -9164,12 +9304,16 @@ class Handler(BaseHTTPRequestHandler):
                 get_manager().discover()
             except Exception:
                 pass
+            import mesh
             return self._send(200, {"ok": True, "subnets": cfg["subnets"], "extra_ports": cfg["extra_ports"],
-                                    "ip_ranges": cfg["ip_ranges"], "truenas_keys": truenas_public(cfg),
+                                    "ip_ranges": cfg["ip_ranges"], "servers": runtime_cfg.public_servers(cfg.get("servers") or []),
+                                    "truenas_keys": truenas_public(cfg),
                                     "nas_colors": __import__("nas_colors").public_payload(cfg),
                                     "scan_interval_min": cfg.get("scan_interval_min"),
-                                    "max_plugin_tabs": cfg.get("max_plugin_tabs"),
-                                    "plugins": cfg.get("plugins")})
+                                    "max_plugin_tabs": runtime_cfg.MAX_PLUGIN_TABS,
+                                    "servers_per_row": cfg.get("servers_per_row"),
+                                    "plugins": cfg.get("plugins"),
+                                    "push_destinations": mesh.public_destinations(mesh.load_destinations(CONFIG_DIR))})
         return self._send(404, {"ok": False, "error": "não encontrado"})
 
 
@@ -9412,8 +9556,9 @@ def collect_diagnostics():
     servers = snap.get("servers") or {}
     cfg = load_config()
     ranges = cfg.get("ip_ranges") or {}
+    dedicated = set(dedicated_ips_of(cfg))
     hosts = {h["ip"]: h for h in st.get("hosts") or []}
-    ips = sorted(set(ranges) | set(servers), key=ip_key)
+    ips = sorted(dedicated | set(servers), key=ip_key)
     rows = []
     for ip in ips:
         h = hosts.get(ip) or {}
@@ -9466,11 +9611,21 @@ def _remote_is_app_port(p):
     return True
 
 
-def build_diagnostics_pdf(generated_by=None):
+def _pdf_lang(lang=None):
+    try:
+        from i18n import normalize_lang, translate, default_language
+        code = normalize_lang(lang or default_language())
+        return code, (lambda key, fallback: translate(code, key, fallback))
+    except Exception:
+        return "en", (lambda key, fallback: fallback)
+
+
+def build_diagnostics_pdf(generated_by=None, lang=None):
     d = collect_diagnostics()
     rows = d["rows"]
     now = now_local()
     doc = PdfDoc()
+    lang_code, pt = _pdf_lang(lang)
 
     NAVY = (0.059, 0.090, 0.165)
     SLATE = (0.118, 0.161, 0.231)
@@ -9494,13 +9649,14 @@ def build_diagnostics_pdf(generated_by=None):
     banner_h = 94.0
     doc.rect_fill(0, doc.H - banner_h, doc.W, banner_h, NAVY)
     doc.rect_fill(0, doc.H - banner_h - 3.0, doc.W, 3.0, ACCENT)
-    doc.text_at(doc.ML, doc.H - 36, "Relatório de Diagnóstico — Servidores NAS", 17.5, True, WHITE)
-    doc.text_at(doc.ML, doc.H - 54, "Monitor NAS · Visão Geral de Infraestrutura", 9.8, False, (0.72, 0.84, 0.96))
-    meta_parts = ["Emitido em %s (BRT)" % now.strftime("%d/%m/%Y %H:%M")]
+    doc.text_at(doc.ML, doc.H - 36, pt("pdf.title", "Diagnostics Report — NAS Servers"), 17.5, True, WHITE)
+    doc.text_at(doc.ML, doc.H - 54, pt("pdf.subtitle", "Monitor NAS · Infrastructure overview"), 9.8, False, (0.72, 0.84, 0.96))
+    date_fmt = "%d/%m/%Y %H:%M" if lang_code != "en" else "%Y-%m-%d %H:%M"
+    meta_parts = [pt("pdf.issued", "Issued at") + " %s" % now.strftime(date_fmt)]
     if generated_by:
-        meta_parts.append("Por: %s" % generated_by)
+        meta_parts.append(pt("pdf.by", "By") + ": %s" % generated_by)
     if d.get("last_scan_at"):
-        meta_parts.append("Último scan: %s" % d["last_scan_at"])
+        meta_parts.append(pt("pdf.lastScan", "Last scan") + ": %s" % d["last_scan_at"])
     doc.text_at(doc.ML, doc.H - 76, "  ·  ".join(meta_parts), 8.5, False, (0.78, 0.84, 0.92))
 
     doc.y = doc.H - banner_h - 18
@@ -9516,11 +9672,11 @@ def build_diagnostics_pdf(generated_by=None):
     kw = (doc.cw - 3 * gap) / 4.0
     y_kpi = doc.y - kpi_h
     kpis = [
-        ("SERVIDORES ONLINE", "%d / %d" % (online_cnt, len(rows)), "%d offline" % (len(rows) - online_cnt), ACCENT, INK),
-        ("PORTAS ABERTAS", str(total_ports), "nos NAS monitorados", (0.388, 0.400, 0.945), INK),
-        ("ALERTAS DO SISTEMA", str(total_alerts), "ativos agora" if total_alerts else "nenhum alerta", RED_BAR if total_alerts else GREEN, RED if total_alerts else GREEN),
-        ("SAÚDE DOS HDS", ("%d erro%s" % (bad_disks, "s" if bad_disks != 1 else "")) if bad_disks else ("%d OK" % ok_disks if total_disks else "-"),
-         ("%d saudáveis / %d total" % (ok_disks, total_disks)) if total_disks else "sem leitura", RED_BAR if bad_disks else GREEN, RED if bad_disks else GREEN),
+        (pt("pdf.kpiOnline", "SERVERS ONLINE"), "%d / %d" % (online_cnt, len(rows)), "%d offline" % (len(rows) - online_cnt), ACCENT, INK),
+        (pt("pdf.kpiPorts", "OPEN PORTS"), str(total_ports), pt("pdf.kpiPortsSub", "on monitored NAS"), (0.388, 0.400, 0.945), INK),
+        (pt("pdf.kpiAlerts", "SYSTEM ALERTS"), str(total_alerts), pt("pdf.kpiAlertsOn", "active now") if total_alerts else pt("pdf.kpiAlertsOff", "no alerts"), RED_BAR if total_alerts else GREEN, RED if total_alerts else GREEN),
+        (pt("pdf.kpiDisks", "DISK HEALTH"), ("%d error%s" % (bad_disks, "s" if bad_disks != 1 else "")) if bad_disks else ("%d OK" % ok_disks if total_disks else "-"),
+         (pt("pdf.kpiDisksSub", "%d healthy / %d total") % (ok_disks, total_disks)) if total_disks else pt("pdf.kpiDisksNone", "no reading"), RED_BAR if bad_disks else GREEN, RED if bad_disks else GREEN),
     ]
     for idx, (lbl, val, sub, bar_c, val_c) in enumerate(kpis):
         kx = doc.ML + idx * (kw + gap)
@@ -9547,26 +9703,26 @@ def build_diagnostics_pdf(generated_by=None):
         y_hdr = doc.y - hdr_h
         doc.rect_fill(doc.ML, y_hdr, doc.cw, hdr_h, SLATE if online else SLATE_OFF)
         if r.get("remote"):
-            title_str = "Remoto · %s" % (r["alias"] or r["ip"])
+            title_str = pt("pdf.remote", "Remote") + " · %s" % (r["alias"] or r["ip"])
             if r["hostname"] and r["hostname"] != r["alias"]:
                 title_str += "  (%s)" % r["hostname"]
         else:
-            title_str = "Final .%s · %s" % (r["final"], r["alias"] or r["hostname"] or r["ip"])
+            title_str = pt("pdf.host", "Host") + " .%s · %s" % (r["final"], r["alias"] or r["hostname"] or r["ip"])
             if r["alias"] or r["hostname"]:
                 title_str += "  (%s)" % r["ip"]
         doc.text_at(doc.ML + 10, y_hdr + 19, _pdf_trunc(title_str, 11.0, doc.cw - 95, True), 11.0, True, WHITE)
 
         sub_bits = []
         if r["range"]:
-            sub_bits.append("Faixa %d-%d TCP/UDP" % (r["range"][0], r["range"][1]))
+            sub_bits.append(pt("pdf.range", "Range") + " %d-%d TCP/UDP" % (r["range"][0], r["range"][1]))
         if r["mac"]:
             sub_bits.append("MAC %s" % r["mac"])
         if r.get("remote"):
-            sub_bits.append("NAS remoto (push)" + ((" · " + r["site"]) if r.get("site") else ""))
+            sub_bits.append(pt("pdf.remotePush", "Remote NAS (push)") + ((" · " + r["site"]) if r.get("site") else ""))
             if r.get("last_seen_brt"):
-                sub_bits.append("Último envio %s%s" % (r["last_seen_brt"], (" (há %ds)" % r["last_seen_sec"]) if r.get("last_seen_sec") is not None else ""))
+                sub_bits.append(pt("pdf.lastPush", "Last push") + " %s%s" % (r["last_seen_brt"], (" (%ds)" % r["last_seen_sec"]) if r.get("last_seen_sec") is not None else ""))
         elif r["local"]:
-            sub_bits.append("Leitura local")
+            sub_bits.append(pt("pdf.localRead", "Local read"))
         elif m.get("source") == "infos+truenas":
             sub_bits.append("Agente infos + API TrueNAS")
         elif m.get("infos_ok"):
@@ -9574,8 +9730,8 @@ def build_diagnostics_pdf(generated_by=None):
         elif m.get("api_ok"):
             sub_bits.append("API TrueNAS")
         if m.get("ping_ms") is not None:
-            sub_bits.append("Latência %s ms" % _n(m["ping_ms"], 1))
-        doc.text_at(doc.ML + 10, y_hdr + 6.5, _pdf_trunc("  ·  ".join(sub_bits) or "Servidor dedicado", 7.8, doc.cw - 95, False), 7.8, False, (0.78, 0.84, 0.92))
+            sub_bits.append(pt("pdf.latency", "Latency") + " %s ms" % _n(m["ping_ms"], 1))
+        doc.text_at(doc.ML + 10, y_hdr + 6.5, _pdf_trunc("  ·  ".join(sub_bits) or pt("pdf.dedicated", "Dedicated server"), 7.8, doc.cw - 95, False), 7.8, False, (0.78, 0.84, 0.92))
 
         doc.pill(doc.ML + doc.cw - 10, y_hdr + 9.5, "ONLINE" if online else "OFFLINE", GREEN if online else (0.45, 0.50, 0.58))
         doc.y = y_hdr - 6
@@ -9592,12 +9748,12 @@ def build_diagnostics_pdf(generated_by=None):
             grid_cells = [
                 ("CPU", ("%s%%" % _n(m.get("cpu_pct"), 1)) if m.get("cpu_pct") is not None else "-", INK),
                 ("RAM", ram_val, INK),
-                ("TEMPERATURA", temp_val, RED if (m.get("temp_c") or 0) >= 85 else (AMBER if (m.get("temp_c") or 0) >= 70 else INK)),
-                ("LINK DE REDE", _fmt_link_pdf(m.get("link_mbps")), INK),
-                ("TRÁFEGO (DOWN / UP)", traf_val, INK),
+                (pt("pdf.temp", "TEMPERATURE"), temp_val, RED if (m.get("temp_c") or 0) >= 85 else (AMBER if (m.get("temp_c") or 0) >= 70 else INK)),
+                (pt("pdf.link", "NETWORK LINK"), _fmt_link_pdf(m.get("link_mbps")), INK),
+                (pt("pdf.traffic", "TRAFFIC (DOWN / UP)"), traf_val, INK),
                 ("UPTIME", str(m.get("uptime") or "-"), INK),
-                ("CARGA (LOAD)", load_val, INK),
-                ("PORTAS ABERTAS", "%d porta%s" % (len(r["ports"]), "s" if len(r["ports"]) != 1 else ""), INK),
+                (pt("pdf.load", "LOAD"), load_val, INK),
+                (pt("pdf.openPorts", "OPEN PORTS"), "%d" % len(r["ports"]), INK),
             ]
             cw4 = doc.cw / 4.0
             ch_row = 28.0
@@ -9614,7 +9770,7 @@ def build_diagnostics_pdf(generated_by=None):
             doc.y -= 7
         else:
             doc.rect_box(doc.ML, doc.y - 22, doc.cw, 22, fill=CARD_BG, stroke=BORDER, lw=0.45)
-            doc.text_at(doc.ML + 10, doc.y - 14, "Agente remoto sem envio há mais de 60 s (dados abaixo são do último envio)." if r.get("remote") else "Servidor sem resposta na última verificação.", 8.8, False, MUT)
+            doc.text_at(doc.ML + 10, doc.y - 14, pt("pdf.remoteStale", "Remote agent silent for more than 60 s (data below is from the last push).") if r.get("remote") else pt("pdf.noReply", "Server did not respond on the last check."), 8.8, False, MUT)
             doc.y -= 28
 
         degraded_pool = any((p.get("status") or "").upper() not in ("", "ONLINE") for p in pools)
@@ -9763,7 +9919,7 @@ def build_diagnostics_pdf(generated_by=None):
                                           (" [Docker: %s]" % p["docker"].get("state")) if (r.get("remote") and isinstance(p.get("docker"), dict) and p["docker"].get("state") and p["docker"].get("state") != "running") else "")
                          for p in ports_pdf]
             doc.need(32)
-            doc.text_at(doc.ML, doc.y - 9, ("Portas de apps/containers (%d)" if r.get("remote") else "Portas abertas (%d)") % len(ports_pdf), 8.5, True, SLATE)
+            doc.text_at(doc.ML, doc.y - 9, ((pt("pdf.appPorts", "App/container ports") if r.get("remote") else pt("pdf.openPorts", "Open ports")) + " (%d)") % len(ports_pdf), 8.5, True, SLATE)
             doc.y -= 21
             doc.para(", ".join(port_strs), 7.8, False, MUT, indent=4, gap=6)
 
@@ -9895,8 +10051,10 @@ def _import_config_payload(incoming):
             cfg["host_aliases"] = incoming.get("host_aliases")
         if "port_labels" in incoming and isinstance(incoming.get("port_labels"), dict):
             cfg["port_labels"] = incoming.get("port_labels")
-        if "ip_ranges" in incoming:
-            cfg["ip_ranges"] = parse_ip_ranges(incoming.get("ip_ranges"))
+        if "servers" in incoming or "ip_ranges" in incoming:
+            payload = incoming.get("servers") if "servers" in incoming else incoming.get("ip_ranges")
+            servers = parse_servers_payload(payload)
+            _apply_servers_to_cfg(cfg, servers)
         if "device_links" in incoming:
             cfg["device_links"] = lan_devices.sanitize_device_links(incoming.get("device_links"))
         if "nas_color_schemes" in incoming:
@@ -9912,8 +10070,9 @@ def _import_config_payload(incoming):
             cfg["nas_color_map"] = parse_color_map(incoming.get("nas_color_map"))
         if "scan_interval_min" in incoming:
             cfg["scan_interval_min"] = runtime_cfg.clamp_scan_interval_min(incoming.get("scan_interval_min"))
-        if "max_plugin_tabs" in incoming:
-            cfg["max_plugin_tabs"] = runtime_cfg.clamp_max_plugin_tabs(incoming.get("max_plugin_tabs"))
+        cfg["max_plugin_tabs"] = runtime_cfg.MAX_PLUGIN_TABS
+        if "servers_per_row" in incoming:
+            cfg["servers_per_row"] = runtime_cfg.clamp_servers_per_row(incoming.get("servers_per_row"))
         if "plugins" in incoming:
             cfg["plugins"] = runtime_cfg.sanitize_plugins(incoming.get("plugins"), fallback_env=False)
         if "monitored_devices" in incoming:
@@ -9995,6 +10154,11 @@ def main():
         _remote_load_meta()
     except Exception as e:
         log("agentes remotos: falha na inicialização:", repr(e))
+    try:
+        import mesh
+        mesh.start_pusher(__import__(__name__), log=log)
+    except Exception as e:
+        log("mesh pusher:", repr(e))
     threading.Thread(target=scheduler, daemon=True).start()
     threading.Thread(target=metrics_loop, daemon=True).start()
     threading.Thread(target=_tg_warmup_worker, daemon=True).start()

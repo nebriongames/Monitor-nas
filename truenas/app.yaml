@@ -1,8 +1,8 @@
-app_version: "1.2.0"
+app_version: "1.3.0"
 capabilities: []
 categories:
   - monitoring
-description: Monitor NAS — painel de servidores, agentes LAN/remotos e plugins
+description: Monitor NAS — self-hosted panel for servers, LAN devices, mesh push and plugins
 home: https://github.com/nebriongames/Monitor-nas
 host_mounts:
   - /sys
@@ -18,4 +18,4 @@ sources:
   - https://github.com/nebriongames/Monitor-nas
 title: Monitor NAS
 train: community
-version: 1.2.0
+version: 1.3.0

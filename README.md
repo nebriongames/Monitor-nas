@@ -1,68 +1,53 @@
 # Monitor NAS
 
-Aplicação self-hosted para Docker e TrueNAS. Uma única imagem cobre três papéis:
+Self-hosted monitoring panel for Docker and TrueNAS. Each install is a full host of itself: web UI, LAN scan, local agent endpoints, and optional mesh push to other Monitor NAS servers.
 
-| `ROLE` | Função |
-| --- | --- |
-| `central` | Painel web, varredura dos servidores e aparelhos adicionados, Telegram, histórico de temperatura, reboot e fila de upgrades TrueNAS, plugins |
-| `peer` | Agente na LAN: `/metrics` com temperatura média dos cores, RAM, rede, discos/pools, apps TrueNAS e versão |
-| `externo` | Agente remoto: envia métricas para `PUSH_URL` com `AGENT_TOKEN` e executa reboot/upgrade enfileirados |
+Default UI language is **English** (`en`). Portuguese (`pt-BR`) and Spanish (`es`) are also available.
 
-`MODE` continua aceito por compatibilidade (`host` vira `central`). O identificador interno do nó é derivado de `NODE_IP`; `NODE_NAME` é o nome exibido. `NODE_ID` legado ainda é respeitado se for informado.
-
-Todos os dados mutáveis ficam em `DATA_DIR` (padrão `/data`): `config/`, `plugins/`, `history/` e arquivos como `storj.json`.
+All mutable data lives in `/data`: `config/`, `plugins/` and `history/`.
 
 ## Docker
 
 ```bash
 docker build -t monitor-nas:local .
-docker compose up -d monitor-host
+docker compose up -d
 ```
 
-Agente LAN:
+`network_mode: host` lets the panel scan the LAN and reach TrueNAS at `https://127.0.0.1`. Mount `/sys:/sys:ro` to read sensors, disks and interfaces.
 
-```bash
-docker compose --profile peer up -d monitor-peer
-```
+On first boot the panel detects the host LAN IP, registers this machine as **Server** with no ports yet, and creates a single user from `ADMIN_USER` / `ADMIN_PASSWORD`. If the password is omitted, an initial password is written to the container log.
 
-Agente remoto:
+Add servers one by one in **Settings** (name, IP, and **Ports / Ranges** such as `9700-9799, 11500, 10450, 21000-21010`). Device discovery also lives in Settings.
 
-```bash
-# defina PUSH_URL e AGENT_TOKEN no ambiente
-docker compose --profile externo up -d monitor-externo
-```
+Automatic checks default to every **1** minute (minimum 1, maximum 120). The main grid can show **1**, **2** or **3** servers per row.
 
-`network_mode: host` é uma opção do Docker: ela permite o scan da LAN e o acesso a `https://127.0.0.1` do TrueNAS. `ROLE` define o papel do Monitor NAS. Monte `/sys:/sys:ro` para ler sensores, discos e interfaces reais.
+## Mesh push
 
-Primeiro acesso: defina `ADMIN_USER` e `ADMIN_PASSWORD`. Se a senha não for informada, uma senha inicial é gerada e escrita no log do container. Depois do primeiro boot, usuários extras podem ser criados em **Configurações**.
-
-Cadastro de servidores locais e peers na LAN aceita `IP:porta_inicial-porta_final` (ex.: `10.0.0.10:9100-9199`). Servidores fora da rede usam o modo push (`ROLE=externo`).
-
-A verificação automática padrão é de 1 minuto (1–1000), configurável no painel. As guias de plugins visíveis vão de 1 a 10 (padrão 5).
+Every server generates an **Incoming Agent Key**. In **Settings → Send this server's data to…**, add a destination URL or IP plus the Agent Key copied from the destination. A background pusher sends this server's metrics on the LAN or over HTTPS / Cloudflare Tunnel. The receiving panel adds the remote server card automatically.
 
 ## TrueNAS
 
-1. Copie `truenas/` para o catálogo customizado ou use **Apps → Discover → Custom App** com o Compose gerado.
-2. Monte um dataset em `DATA_DIR`.
-3. `API_KEY` é opcional. Ela libera saúde de pools/discos, reboot e upgrade de apps. Crie a chave em **Credentials → API Keys** (ou no menu do usuário **My API Keys**) com permissão de leitura; para reboot/upgrade use uma chave com escrita.
-4. TrueNAS 26 remove o REST `/api/v2.0`. O cliente tenta WebSocket JSON-RPC em `/api/current` (`auth.login_with_api_key`) e só cai para REST em versões antigas. O protocolo detectado fica em cache por host. `TRUENAS_VERIFY_SSL` permanece interno com padrão `false` e só entra no ambiente se for explicitado; isso aceita certificado local autoassinado.
+1. Copy `truenas/` into a custom catalog, or use **Apps → Discover → Custom App** with the generated Compose file.
+2. Mount a dataset at `/data`. Files are created as `PUID:PGID` (default `568:568`) so you can edit or delete the folder from TrueNAS.
+3. Optional **Local TrueNAS API Key** in Settings connects to `https://127.0.0.1` for ZFS health, the TrueNAS app list, and local reboot/upgrade. Create the key in **Credentials → API Keys** (or **My API Keys**).
+4. TrueNAS 26 removed REST `/api/v2.0`. The client tries WebSocket JSON-RPC at `/api/current` (`auth.login_with_api_key`) and falls back to REST on older releases. `TRUENAS_VERIFY_SSL` stays internal with default `false` and is only applied when set explicitly, which accepts a local self-signed certificate.
 
-## Temperatura e alertas
+The default YAML only needs `PORT`, `DEFAULT_LANGUAGE`, `TZ`, `ADMIN_USER`, `ADMIN_PASSWORD`, `PUID`, `PGID`, host networking and the volumes (`/data`, `/sys:ro`, `/proc:/host/proc:ro`, `/var/run/docker.sock:ro`). Internal defaults cover `/data`, auto LAN IP, server name `Server` and `https://127.0.0.1`. Legacy variables such as `ROLE`, `MODE`, `NODE_IP` and `DATA_DIR` are still honoured if you set them.
 
-A temperatura da CPU é a média dos cores. O host grava uma amostra por minuto e dispara Telegram após **3 leituras consecutivas acima de 59 °C**. Os cards mostram mínima/máxima do dia e selo de versão (`v1.2.0`).
+## Temperature and alerts
 
-Os cards de NAS usam 10 paletas unificadas em ordem do arco-íris (índices 0–9): vermelho, laranja, amarelo/âmbar, lima, verde, turquesa, azul, índigo, roxo e cinza com branco. O índice de um NAS numerado é `(n - 1) % 10`. Todas as paletas podem ser editadas em Configurações, com restauração dos padrões.
+CPU temperature is the average of the cores. The host stores one sample per minute and sends Telegram after **3 consecutive readings above 59 °C**. Cards show daily min/max and a version badge (`v1.3.0`).
 
-## Rede, plugins e idioma
+NAS cards use 10 unified palettes in rainbow order (indexes 0–9): red, orange, amber, lime, green, teal, blue, indigo, purple, and gray with white. A numbered NAS uses `(n - 1) % 10`. Every palette can be edited in Settings, with restore-to-defaults.
 
-A tela principal lista só os aparelhos adicionados pelo usuário. Em **Configurações**, **Identificar aparelhos na minha rede** dispara a descoberta da LAN; cada item pode ser incluído no monitor. A hierarquia **Conectado em** permanece nos cards.
+## Plugins and language
 
-Plugins entram como pares **Título** + **Arquivo**, carregados de `${DATA_DIR}/plugins/`. No primeiro boot o `storj.py` embutido é copiado e o par `Contas Storj` → `storj.py` é pré-registrado. Também é possível informar `PLUGINS="Contas Storj=storj.py"` no YAML. Veja [docs/PLUGINS.md](docs/PLUGINS.md).
+Plugins are Title + File pairs loaded from `/data/plugins/`. Accepted files: a self-contained `.html`, or `.py` plus an optional sibling `.html`. At most **5** plugins can be registered. On first boot the panel writes `/data/plugins/README.md` if it does not exist. See [docs/PLUGINS.md](docs/PLUGINS.md).
 
-A interface inclui `pt-BR`, `en` e `es`, detecta o idioma do navegador e guarda a escolha em `localStorage`. `DEFAULT_LANGUAGE` define o padrão.
+The interface includes `en`, `pt-BR` and `es`. `DEFAULT_LANGUAGE` sets the default (`en`). The PDF diagnostics report follows the language currently selected in the UI.
 
-Em Configurações também é possível exportar e importar `config.json` (sem credenciais de `auth.json`/`telegram.json`).
+Settings can export and import `config.json` (without `auth.json` / `telegram.json` credentials).
 
-## Imagem
+## Image
 
-Tags em `ghcr.io/nebriongames/monitor-nas` são publicadas pelo workflow em `main` e em tags `v*.*.*`.
+Tags on `ghcr.io/nebriongames/monitor-nas` are published by the workflow on `main` and on `v*.*.*` tags.

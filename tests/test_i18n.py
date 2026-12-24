@@ -35,3 +35,7 @@ def test_normalize_and_translate():
     assert translate("pt-BR", "settings.discoverBtn") == "Identificar aparelhos na minha rede"
     assert translate("en", "settings.export") == "Export configuration (JSON)"
     assert translate("es", "settings.addMonitor") == "Añadir al monitor"
+    assert translate("en", "settings.pluginLimit")
+    assert translate("pt-BR", "settings.localTruenas")
+    assert translate("es", "pdf.title")
+    assert SUPPORTED[0] == "en"

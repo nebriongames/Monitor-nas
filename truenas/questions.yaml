@@ -1,127 +1,87 @@
 groups:
-  - name: Papel
-    description: Escolha central (painel), peer (agente LAN) ou externo (push)
-  - name: Rede
-    description: Porta e identificação do nó
-  - name: Armazenamento
-    description: Pasta persistente DATA_DIR
-  - name: TrueNAS
-    description: API Key opcional para pools, reboot e upgrades
-  - name: Plugins
-    description: Lista dinâmica Título=arquivo
-  - name: Idioma
-    description: Idioma padrão da interface
+  - name: Network
+    description: Listen port, timezone and host networking
+  - name: Authentication
+    description: Single panel user
+  - name: Storage
+    description: Persistent dataset mounted at /data
+  - name: Language
+    description: Default interface language
+  - name: Permissions
+    description: PUID and PGID for files created in /data
 
 questions:
-  - variable: role
-    label: Papel
-    group: Papel
-    schema:
-      type: string
-      required: true
-      default: central
-      enum:
-        - value: central
-          description: Painel completo
-        - value: peer
-          description: Agente LAN
-        - value: externo
-          description: Agente remoto
-
-  - variable: data_dir
-    label: Pasta DATA_DIR
-    group: Armazenamento
-    schema:
-      type: hostpath
-      required: true
-      default: /mnt/tank/monitor-nas
-
-  - variable: node_name
-    label: Nome do nó
-    group: Rede
-    schema:
-      type: string
-      default: Monitor NAS
-      max_length: 40
-
-  - variable: node_ip
-    label: IP do nó
-    group: Rede
-    schema:
-      type: string
-      default: ""
-      max_length: 45
-
   - variable: port
-    label: Porta
-    group: Rede
+    label: Port
+    group: Network
     schema:
       type: int
       default: 9184
       min: 1
       max: 65535
-      show_if: [["role", "=", "central"]]
 
-  - variable: peer_port
-    label: Porta do agente
-    group: Rede
-    schema:
-      type: int
-      default: 9384
-      min: 1
-      max: 65535
-      show_if: [["role", "!=", "central"]]
-
-  - variable: push_url
-    label: URL de push
-    group: Rede
+  - variable: tz
+    label: Timezone
+    group: Network
     schema:
       type: string
-      default: ""
-      max_length: 200
-      show_if: [["role", "=", "externo"]]
+      default: UTC
+      max_length: 64
 
-  - variable: agent_token
-    label: Token do agente
-    group: Rede
+  - variable: admin_user
+    label: Admin user
+    group: Authentication
+    schema:
+      type: string
+      default: admin
+      max_length: 40
+
+  - variable: admin_password
+    label: Admin password
+    group: Authentication
     schema:
       type: string
       default: ""
       private: true
       max_length: 128
-      show_if: [["role", "=", "externo"]]
+      description: "Leave empty to generate a password on first boot (printed in the container log)."
 
-  - variable: api_key
-    label: API Key TrueNAS
-    group: TrueNAS
+  - variable: data_dir
+    label: Dataset
+    group: Storage
     schema:
-      type: string
-      default: ""
-      private: true
-      max_length: 128
-      description: "Opcional. Use para saúde de pools, reboot e upgrade de apps. Crie em Credenciais > API Keys."
-
-  - variable: plugins
-    label: Plugins
-    group: Plugins
-    schema:
-      type: string
-      default: "Contas Storj=storj.py"
-      max_length: 400
-      description: "Pares Título=arquivo, separados por vírgula. Os arquivos ficam em DATA_DIR/plugins/."
-      show_if: [["role", "=", "central"]]
+      type: hostpath
+      required: true
+      default: /mnt/tank/monitor-nas
 
   - variable: default_language
-    label: Idioma padrão
-    group: Idioma
+    label: Default language
+    group: Language
     schema:
       type: string
-      default: pt-BR
+      default: en
       enum:
-        - value: pt-BR
-          description: Português
         - value: en
           description: English
+        - value: pt-BR
+          description: Portuguese (Brazil)
         - value: es
-          description: Español
-      show_if: [["role", "=", "central"]]
+          description: Spanish
+
+  - variable: puid
+    label: PUID
+    group: Permissions
+    schema:
+      type: int
+      default: 568
+      min: 0
+      description: "User ID that owns files in /data. TrueNAS apps user is 568."
+
+  - variable: pgid
+    label: PGID
+    group: Permissions
+    schema:
+      type: int
+      default: 568
+      min: 0
+      description: "Group ID that owns files in /data. TrueNAS apps group is 568."
