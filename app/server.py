@@ -37,6 +37,7 @@ APP_DIR = os.path.dirname(os.path.abspath(__file__))
 import sys
 if APP_DIR not in sys.path:
     sys.path.insert(0, APP_DIR)
+import lan_devices
 DATA_DIR = os.path.abspath(os.environ.get("DATA_DIR", "/data"))
 CONFIG_DIR = os.path.join(DATA_DIR, "config")
 HISTORY_DIR = os.path.join(DATA_DIR, "history")
@@ -137,6 +138,7 @@ DEFAULT_CONFIG = {
     "truenas_keys": {},
     "nas_color_schemes": None,
     "nas_color_map": {},
+    "device_links": {},
 }
 
 _lock = threading.RLock()
@@ -279,6 +281,7 @@ def load_config():
     except Exception:
         out["nas_color_schemes"] = None
         out["nas_color_map"] = {}
+    out["device_links"] = lan_devices.sanitize_device_links(cfg.get("device_links"))
     out["version"] = CONFIG_VERSION
     if changed:
         try:
@@ -512,11 +515,7 @@ def ping(ip):
 
 
 def reverse_dns(ip):
-    try:
-        name = socket.gethostbyaddr(ip)[0]
-        return name if name and name != ip else None
-    except Exception:
-        return None
+    return lan_devices.resolve_hostname(ip)
 
 
 _TITLE_RE = re.compile(rb"<title[^>]*>(.*?)</title>", re.I | re.S)
@@ -2321,7 +2320,27 @@ def scan_once(trigger="auto"):
             for ip, nm in zip(host_list, ex.map(reverse_dns, host_list)):
                 names[ip] = nm
 
+        prev_seen = {}
+        with _lock:
+            for oh in _state.get("hosts") or []:
+                if oh.get("ip") and oh.get("last_seen_epoch"):
+                    prev_seen[oh["ip"]] = (oh.get("last_seen_epoch"), oh.get("last_seen_at"))
+
+        lat_map = {}
+        lat_hosts = [ip for ip in host_list if ip in alive]
+        def _lat_job(ip):
+            if ip == LOCAL_IP:
+                return ip, 0.1, "local"
+            ports_hint = list(tcp_map.get(ip, set()))[:4]
+            ms, meth = measure_latency(ip, ports_hint)
+            return ip, ms, meth
+        with cf.ThreadPoolExecutor(max_workers=min(MAX_WORKERS, 16)) as ex:
+            for ip, ms, meth in ex.map(_lat_job, lat_hosts):
+                lat_map[ip] = (ms, meth)
+
         hosts = []
+        seen_now = time.time()
+        seen_at = fmt(now_local())
         for ip in host_list:
             o = ip_key(ip)
             arp = arp_after.get(ip) or arp_before.get(ip) or {}
@@ -2353,6 +2372,11 @@ def scan_once(trigger="auto"):
                     "well_known": WELL_KNOWN.get(p),
                     "url": ("%s://%s:%d" % (scheme, ip, p)) if is_web else None,
                 })
+            ping_ms, ping_method = lat_map.get(ip, (None, None))
+            if is_online:
+                last_seen_epoch, last_seen_at = seen_now, seen_at
+            else:
+                last_seen_epoch, last_seen_at = prev_seen.get(ip, (None, None))
             hosts.append({
                 "ip": ip,
                 "final": o[3] if len(o) == 4 else None,
@@ -2363,6 +2387,10 @@ def scan_once(trigger="auto"):
                 "dedicated": ip in ranges,
                 "range": ranges.get(ip),
                 "ports": ports,
+                "ping_ms": ping_ms,
+                "ping_method": ping_method,
+                "last_seen_epoch": last_seen_epoch,
+                "last_seen_at": last_seen_at,
             })
 
         dur = round(time.time() - t0, 1)
@@ -6250,6 +6278,9 @@ def oui_lookup(mac):
     h = _mac_hex(mac)
     if not h:
         return None
+    extra = lan_devices.oui_extra_lookup(mac)
+    if extra:
+        return extra
     for n in (9, 7, 6):
         if len(h) >= n and h[:n] in OUI_VENDORS:
             return OUI_VENDORS[h[:n]]
@@ -6257,13 +6288,7 @@ def oui_lookup(mac):
 
 
 def mac_is_random(mac):
-    h = _mac_hex(mac)
-    if not h:
-        return False
-    try:
-        return bool(int(h[:2], 16) & 0x02)
-    except Exception:
-        return False
+    return lan_devices.mac_is_private(mac)
 
 
 def classify_device(h):
@@ -6281,7 +6306,7 @@ def classify_device(h):
     vcat = vend[1] if vend else None
     rnd = mac_is_random(mac)
     if rnd and not vendor:
-        vendor = "MAC aleatório"
+        vendor = "MAC privado"
     reasons = []
     dtype = None
 
@@ -6306,7 +6331,7 @@ def classify_device(h):
     elif 22 in ports and vendor == "Raspberry Pi":
         dtype = "iot"; reasons.append("SSH em Raspberry Pi")
     elif rnd and vcat not in ("router", "ap"):
-        dtype = "phone"; reasons.append("MAC aleatório (típico de celular)")
+        dtype = "phone"; reasons.append("MAC privado (típico de celular)")
     elif vcat:
         dtype = vcat; reasons.append("fabricante %s" % vendor)
     else:
@@ -6322,6 +6347,7 @@ def classify_device(h):
         "device_label": label,
         "device_vendor": vendor or "Desconhecido",
         "device_hint": " · ".join(reasons) if reasons else "Sem pistas suficientes (fabricante/portas)",
+        "mac_private": bool(rnd),
     }
 
 
@@ -6400,6 +6426,21 @@ def build_state(authenticated=False):
                 h.update(classify_device(h))
             except Exception:
                 pass
+        else:
+            try:
+                vend = oui_lookup(h.get("mac"))
+                h["mac_private"] = mac_is_random(h.get("mac"))
+                if vend:
+                    h["device_vendor"] = vend[0]
+                elif h["mac_private"]:
+                    h["device_vendor"] = "MAC privado"
+            except Exception:
+                pass
+    try:
+        lan_devices.annotate_device_links(st["hosts"], cfg.get("device_links") or {})
+    except Exception:
+        pass
+    st["device_links"] = lan_devices.sanitize_device_links(cfg.get("device_links")) if authenticated else {}
     st["hosts"].sort(key=lambda h: ((0, h["pinned"]) if h["pinned"] is not None else (1, 0)) + ip_key(h["ip"]))
     st["local_ip"] = LOCAL_IP
     st["interval_sec"] = SCAN_INTERVAL_SEC
@@ -8730,6 +8771,24 @@ class Handler(BaseHTTPRequestHandler):
             _audit("scan_manual", sess["username"], ip)
             threading.Thread(target=scan_once, args=("manual",), daemon=True).start()
             return self._send(200, {"ok": True, "started": True})
+
+        if path == "/api/device-link":
+            _, sess = self._require_auth(check_csrf=True)
+            if not sess:
+                return
+            b = self._json_body()
+            child = b.get("child") or b.get("child_ip") or b.get("ip")
+            parent = b.get("parent") if "parent" in b else b.get("parent_ip")
+            with _lock:
+                cfg = load_config()
+                hosts = list((_state.get("hosts") or []))
+                links, err = lan_devices.apply_device_link(cfg.get("device_links") or {}, child, parent, hosts)
+                if err:
+                    return self._send(400, {"ok": False, "error": err})
+                cfg["device_links"] = lan_devices.sanitize_device_links(links)
+                save_config(cfg)
+                _audit("device_link_update", sess["username"], ip, "child=%s parent=%s" % (child, parent or ""))
+            return self._send(200, {"ok": True, "device_links": cfg["device_links"]})
 
         if path in ("/api/alias", "/api/host-alias", "/api/port-label"):
             _, sess = self._require_auth(check_csrf=True)

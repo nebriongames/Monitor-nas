@@ -117,6 +117,7 @@ def bootstrap(data_dir: Optional[str] = None) -> str:
             "port_labels": {},
             "ip_ranges": {},
             "truenas_keys": {},
+            "device_links": {},
         }, mode=0o644)
 
     return DATA_DIR
