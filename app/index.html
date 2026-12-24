@@ -299,6 +299,52 @@ td.ico{width:26px;padding:6px 2px;text-align:center}
 .meta{color:var(--mut);font-size:11.5px;line-height:1.35}
 .empty{padding:14px 15px;color:var(--mut);font-size:12.5px}
 
+/* Other LAN devices */
+#grid{grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr))}
+.card.dev-card .ch{gap:7px}
+.card.dev-card .ch-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.card.dev-card .dev-name{
+  font-size:15px;font-weight:700;color:#f8fafc;white-space:nowrap;overflow:visible;text-overflow:clip;
+  min-width:0;flex:1 1 auto;padding:2px 9px;border-radius:6px;background:#172542;border:1px solid #2b4270;
+  font-variant-numeric:tabular-nums;
+}
+.card.dev-card .ch-meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.card.dev-card .ch-actions{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.lat-pill,.seen-pill,.conn-pill{
+  font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap;
+  background:#0a1222;border:1px solid var(--line);color:#cbd5e1;font-variant-numeric:tabular-nums;
+}
+.lat-pill{color:#86efac;border-color:rgba(34,197,94,.28)}
+.seen-pill{color:#93c5fd}
+.conn-pill{cursor:pointer;color:#c4b5fd;border-color:rgba(167,139,250,.32);background:rgba(139,92,246,.12)}
+.conn-pill:hover{filter:brightness(1.12)}
+.dev-facts{padding:10px 15px 12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 12px}
+.dev-fact{min-width:0}
+.dev-fact .k{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);font-weight:700}
+.dev-fact .v{display:block;font-size:12.5px;color:#dbe7fb;overflow-wrap:anywhere}
+.dev-linkline{padding:0 15px 10px;font-size:12px;color:var(--mut);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.dev-linkline button.linkish,.nest-item button.linkish{
+  background:transparent;border:0;padding:0;color:#7dd3fc;font:inherit;font-weight:600;cursor:pointer;
+}
+.nest-wrap{border-top:1px solid var(--line);background:rgba(8,14,28,.55);padding:8px 10px 10px}
+.nest-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.nest-head button{font-size:11px;padding:2px 8px;border-radius:999px}
+.nest-list{display:flex;flex-direction:column;gap:6px}
+.nest-item{
+  border:1px solid var(--line);border-radius:10px;background:#0b1426;padding:7px 9px;
+}
+.nest-item.depth-2,.nest-item.depth-3{margin-left:12px}
+.nest-row{display:flex;align-items:flex-start;gap:7px;min-width:0}
+.nest-tree{color:#64748b;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;flex:0 0 auto;line-height:1.4}
+.nest-main{min-width:0;flex:1}
+.nest-title{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.nest-title .nm{font-weight:700;color:#f1f5f9;overflow-wrap:anywhere}
+.nest-sub{font-size:11.5px;color:var(--mut);margin-top:2px;overflow-wrap:anywhere}
+.nest-actions{display:flex;gap:4px;flex:0 0 auto}
+.card.focus,.nest-item.focus{outline:2px solid #38bdf8;box-shadow:0 0 0 3px rgba(56,189,248,.18)}
+.card.dev-card.compact .dev-facts{padding-bottom:12px}
+@media (max-width:520px){.dev-facts{grid-template-columns:1fr}}
+
 /* Free ports details */
 details.free{border-top:1px solid var(--line);background:rgba(9,16,31,.55)}
 details.free summary{
@@ -348,6 +394,7 @@ dialog::backdrop{background:rgba(3,7,18,.72);backdrop-filter:blur(4px)}
 .dlg{padding:18px 20px;display:flex;flex-direction:column;gap:8px}
 .dlg h3{margin:0 0 4px;font-size:16.5px;display:flex;align-items:center;gap:8px}
 .dlg label{font-size:12px;color:#cbd5e1;font-weight:600;margin-top:6px}
+.dlg select{width:100%;font:inherit;font-size:13.5px;color:var(--txt);background:#0c1527;border:1px solid var(--line);border-radius:10px;padding:9px 12px}
 .dlg .row{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
 .pwd-wrap{position:relative}
 .pwd-wrap input{padding-right:40px}
@@ -661,6 +708,16 @@ body > dialog{z-index:100}
   <label id="alLabel">Nome</label>
   <input type="text" id="alInput" maxlength="80" placeholder="Deixe vazio para usar o nome automático">
   <div class="row"><button value="cancel">Cancelar</button><button class="primary" value="ok" id="alOk">Salvar</button></div>
+</form></dialog>
+
+<dialog id="dlgDevice"><form method="dialog" class="dlg" id="devForm">
+  <h3 id="dvTitle">Editar dispositivo</h3>
+  <label for="dvName" data-i18n="device.name">Nome</label>
+  <input type="text" id="dvName" maxlength="80" placeholder="Deixe vazio para usar o nome automático">
+  <label for="dvParent" data-i18n="device.connectedTo">Conectado em</label>
+  <select id="dvParent"></select>
+  <div class="meta" id="dvHint" data-i18n="device.linkHint">Escolha o roteador ou ponto de acesso onde este aparelho está ligado.</div>
+  <div class="row"><button value="cancel" data-i18n="common.cancel">Cancelar</button><button class="primary" value="ok" id="dvOk" data-i18n="common.save">Salvar</button></div>
 </form></dialog>
 
 <dialog id="dlgCfg"><form method="dialog" class="dlg">
@@ -1298,7 +1355,7 @@ function tempColor(t){
   function devBadgeHtml(h){
     if(!h || h.dedicated || !h.device_type) return "";
     var dtype = DEV_ICONS[h.device_type] ? h.device_type : "unknown";
-    var lines = [{x: t("device.vendor", "Fabricante") + ": " + (h.device_vendor || t("device.unknownVendor", "Desconhecido"))}];
+    var lines = [{x: t("device.vendor", "Fabricante") + ": " + vendorText(h)}];
     if(h.device_hint) lines.push({x: h.device_hint});
     if(h.mac) lines.push({x: "MAC " + h.mac});
     var devLabel = t("device." + dtype, h.device_label || t("device.unknown", "Dispositivo"));
@@ -1345,7 +1402,201 @@ function tempColor(t){
       (open ? '− ocultar ' : '+ ') + n + ' porta' + (n === 1 ? '' : 's') + ' do sistema' + (open ? '' : '') + '</button></div>';
   }
 
+  var nestOpen = {};
+  var nestPortsOpen = {};
+  var focusDevIp = null;
+
+  function vendorText(h){
+    if(h && (h.mac_private || h.device_vendor === "MAC privado" || h.device_vendor === "MAC aleatório") && (!h.device_vendor || h.device_vendor === "MAC privado" || h.device_vendor === "MAC aleatório" || h.device_vendor === "Desconhecido"))
+      return t("device.privateMac", "MAC privado");
+    if(h && h.device_vendor && h.device_vendor !== "Desconhecido") return h.device_vendor;
+    return t("device.unknownVendor", "Desconhecido");
+  }
+  function latencyText(h){
+    if(!h || h.ping_ms == null || h.ping_ms === "") return "";
+    var n = Number(h.ping_ms);
+    if(!isFinite(n)) return "";
+    return (Math.round(n * 10) / 10).toFixed(1) + " ms";
+  }
+  function lastSeenText(h){
+    if(!h) return "";
+    if(h.online) return t("device.seenNow", "visto agora");
+    if(h.last_seen_at) return t("device.lastSeen", "visto por último") + " " + h.last_seen_at;
+    return t("status.offline", "Offline");
+  }
+  function hostKey(h){ return (h && (h.link_key || ("ip:" + h.ip))) || ""; }
+  function otherHosts(){ return (S && S.hosts || []).filter(function(h){ return !h.dedicated; }); }
+  function childrenOfHost(h){
+    var k = hostKey(h);
+    return otherHosts().filter(function(c){ return c.parent_key && c.parent_key === k; })
+      .sort(function(a, b){ return String(a.ip).localeCompare(String(b.ip), undefined, {numeric:true}); });
+  }
+  function parentHostOf(h){
+    if(!h || !h.parent_key) return null;
+    return otherHosts().filter(function(x){ return hostKey(x) === h.parent_key; })[0] || null;
+  }
+  function deviceTitle(h){
+    if(h.alias) return h.alias;
+    if(h.hostname && h.hostname !== h.ip) return h.hostname;
+    return h.ip;
+  }
+  function deviceMatchesQuery(h, q){
+    if(!q) return true;
+    var blob = [h.ip, h.final, h.alias, h.hostname, h.mac, h.device_vendor, vendorText(h), h.device_label, h.parent_ip]
+      .map(function(x){ return String(x || "").toLowerCase(); }).join(" ");
+    if(blob.indexOf(q) >= 0) return true;
+    return (h.ports || []).some(function(pp){
+      return String(pp.port).indexOf(q) >= 0 || String(pp.name||"").toLowerCase().indexOf(q) >= 0 || String(pp.title||"").toLowerCase().indexOf(q) >= 0;
+    });
+  }
+  function treeMatchesQuery(h, q){
+    if(deviceMatchesQuery(h, q)) return true;
+    return childrenOfHost(h).some(function(c){ return treeMatchesQuery(c, q); });
+  }
+  function portsTableHtml(h, q, canEdit){
+    var ports = h.ports || [];
+    var hostMatch = deviceMatchesQuery(h, q) || !q;
+    var shown = hostMatch ? ports : ports.filter(function(pp){ return String(pp.port).indexOf(q) >= 0 || String(pp.name||"").toLowerCase().indexOf(q) >= 0 || String(pp.title||"").toLowerCase().indexOf(q) >= 0 || String(pp.proto||"").toLowerCase().indexOf(q) >= 0; });
+    if(!shown.length) return "";
+    var out = '<table><tbody>';
+    shown.forEach(function(pp){
+      var portTxt = pp.url ? '<a href="' + esc(pp.url) + '" target="_blank" rel="noopener">' + pp.port + '</a>' : String(pp.port);
+      var extra = srcName(pp.source) ? ' <span class="src">' + srcName(pp.source) + '</span>' : "";
+      var det = [];
+      if(pp.title && pp.title !== pp.name) det.push(pp.title);
+      out += '<tr><td class="p">' + t("home.port", "porta") + ' ' + portTxt + '</td><td class="ico">' + iconHtml(h, pp) + '</td><td>= ' + esc(localizePortName(pp.name)) + protoPill(pp) + extra +
+             (det.length ? '<div class="meta">' + esc(det.join(" · ")) + '</div>' : '') + '</td>' +
+             (canEdit ? '<td style="width:32px;text-align:right;padding-right:10px"><button class="edit" data-port="' + esc(h.ip) + ':' + pp.port + '" title="Editar nome da porta">✎</button></td>' : '') +
+             '</tr>';
+    });
+    out += '</tbody></table>';
+    return out;
+  }
+  function factsHtml(h){
+    var hostLine = (h.hostname && h.hostname !== h.ip) ? h.hostname : "—";
+    var lat = latencyText(h) || "—";
+    return '<div class="dev-facts">' +
+      '<div class="dev-fact"><span class="k">' + esc(t("device.vendor", "Fabricante")) + '</span><span class="v">' + esc(vendorText(h)) + '</span></div>' +
+      '<div class="dev-fact"><span class="k">' + esc(t("device.mac", "MAC")) + '</span><span class="v">' + esc(h.mac || "—") + '</span></div>' +
+      '<div class="dev-fact"><span class="k">' + esc(t("device.hostname", "Hostname")) + '</span><span class="v">' + esc(hostLine) + '</span></div>' +
+      '<div class="dev-fact"><span class="k">' + esc(t("device.latency", "Latência")) + '</span><span class="v">' + esc(lat) + " · " + esc(lastSeenText(h)) + '</span></div>' +
+      '</div>';
+  }
+  function linkLineHtml(h, canEdit){
+    var parent = parentHostOf(h);
+    var label = parent ? (deviceTitle(parent) + " · " + parent.ip) : t("device.noLink", "Sem vínculo / Raiz");
+    var html = '<div class="dev-linkline"><span>' + esc(t("device.connectedTo", "Conectado em")) + ':</span>';
+    if(parent){
+      html += '<button type="button" class="linkish" data-focus-ip="' + esc(parent.ip) + '">' + esc(label) + '</button>';
+    } else {
+      html += '<span>' + esc(label) + '</span>';
+    }
+    if(canEdit) html += '<button type="button" class="edit" data-dev-edit="' + esc(h.ip) + '" title="' + esc(t("device.editLink", "Editar vínculo")) + '">✎</button>';
+    html += '</div>';
+    return html;
+  }
+  function nestItemHtml(h, q, depth, canEdit){
+    var dtype = DEV_ICONS[h.device_type] ? h.device_type : "unknown";
+    var devLabel = t("device." + dtype, h.device_label || t("device.unknown", "Dispositivo"));
+    var ports = h.ports || [];
+    var lat = latencyText(h);
+    var kids = childrenOfHost(h);
+    var openPorts = !!nestPortsOpen[h.ip] || (!!q && ports.length);
+    var focus = focusDevIp === h.ip ? " focus" : "";
+    var out = '<div class="nest-item depth-' + depth + focus + '" data-dev-card="' + esc(h.ip) + '">';
+    out += '<div class="nest-row"><span class="nest-tree">' + (depth > 1 ? "└─" : "└") + '</span><div class="nest-main">';
+    out += '<div class="nest-title"><span class="dot ' + (h.online ? "on" : "off") + '"></span>';
+    out += '<button type="button" class="linkish nm" data-focus-ip="' + esc(h.ip) + '">' + esc(deviceTitle(h)) + '</button>';
+    out += '<span class="dev-badge dt-' + dtype + '">' + DEV_ICONS[dtype] + '<span class="dl">' + esc(devLabel) + '</span></span>';
+    if(lat) out += '<span class="lat-pill">' + esc(lat) + '</span>';
+    out += '</div>';
+    var subBits = [];
+    if(deviceTitle(h) !== h.ip) subBits.push(h.ip);
+    subBits.push(ports.length + " " + (ports.length === 1 ? t("home.port", "porta") : t("home.ports", "portas")));
+    subBits.push(vendorText(h));
+    if(h.mac) subBits.push(h.mac);
+    subBits.push(lastSeenText(h));
+    if(h.parent_ip) subBits.push(t("device.connectedTo", "Conectado em") + " " + h.parent_ip);
+    out += '<div class="nest-sub">' + esc(subBits.join(" · ")) + '</div>';
+    if(kids.length){
+      var nestKey = hostKey(h);
+      var nestIsOpen = nestOpen[nestKey] !== false;
+      if(q && kids.some(function(c){ return treeMatchesQuery(c, q); })) nestIsOpen = true;
+      var connLbl = kids.length === 1 ? t("device.connectedOne", "1 conectado") : (kids.length + " " + t("device.connectedMany", "conectados"));
+      out += '<div class="nest-sub"><button type="button" class="conn-pill" data-nest-toggle="' + esc(nestKey) + '">' + esc(connLbl) + (nestIsOpen ? " ▾" : " ▸") + '</button></div>';
+    }
+    out += '</div><div class="nest-actions">';
+    if(ports.length) out += '<button type="button" class="edit" data-nest-ports="' + esc(h.ip) + '" title="' + esc(t("device.details", "Detalhes")) + '">' + (openPorts ? "▾" : "▸") + '</button>';
+    if(canEdit){
+      out += '<button type="button" class="edit" data-dev-edit="' + esc(h.ip) + '" title="' + esc(t("device.editLink", "Editar vínculo")) + '">✎</button>';
+      out += '<button type="button" class="edit" data-unlink="' + esc(h.ip) + '" title="' + esc(t("device.unlink", "Desvincular")) + '">⊘</button>';
+    }
+    out += '</div></div>';
+    if(openPorts) out += portsTableHtml(h, q, canEdit) || factsHtml(h);
+    if(kids.length){
+      var nestKey2 = hostKey(h);
+      var nestOpen2 = nestOpen[nestKey2] !== false;
+      if(q && kids.some(function(c){ return treeMatchesQuery(c, q); })) nestOpen2 = true;
+      if(nestOpen2) kids.forEach(function(c){ out += nestItemHtml(c, q, depth + 1, canEdit); });
+    }
+    out += '</div>';
+    return out;
+  }
+  function otherCardHtml(h, q){
+    if(q && !treeMatchesQuery(h, q)) return "";
+    var canEdit = AUTH.authenticated;
+    var ports = h.ports || [];
+    var kids = childrenOfHost(h);
+    var title = deviceTitle(h);
+    var lat = latencyText(h);
+    var connN = kids.length;
+    var nestKey = hostKey(h);
+    var nestIsOpen = nestOpen[nestKey] !== false;
+    if(q && kids.some(function(c){ return treeMatchesQuery(c, q); })) nestIsOpen = true;
+    var focus = focusDevIp === h.ip ? " focus" : "";
+    var compact = !ports.length;
+    var out = '<div class="card dev-card' + (compact ? " compact" : "") + (h.online ? "" : " off") + focus + '" data-dev-card="' + esc(h.ip) + '">';
+    out += '<div class="ch">';
+    out += '<div class="ch-top"><div class="ch-title"><span class="dot ' + (h.online ? "on" : "off") + '"></span>' +
+           '<span class="dev-name" title="' + esc(title) + '">' + esc(title) + '</span></div>' +
+           '<div class="ch-actions">' +
+           (connN ? (function(){
+             var connLbl = connN === 1 ? t("device.connectedOne", "1 conectado") : (connN + " " + t("device.connectedMany", "conectados"));
+             return '<button type="button" class="conn-pill" data-nest-toggle="' + esc(nestKey) + '">' + esc(connLbl) + (nestIsOpen ? " ▾" : " ▸") + '</button>';
+           })() : '') +
+           (canEdit ? '<button class="edit" data-dev-edit="' + esc(h.ip) + '" title="' + esc(t("device.editLink", "Editar dispositivo")) + '">✎</button>' : '') +
+           '</div></div>';
+    out += '<div class="ch-meta">';
+    out += devBadgeHtml(h);
+    if(lat) out += '<span class="lat-pill">' + esc(lat) + '</span>';
+    out += '<span class="seen-pill">' + esc(h.online ? t("status.online", "Online") : t("status.offline", "Offline")) + " · " + esc(lastSeenText(h)) + '</span>';
+    out += '<span class="port-cnt">' + ports.length + " " + (ports.length === 1 ? t("home.port", "porta") : t("home.ports", "portas")) + '</span>';
+    out += '</div>';
+    if(title !== h.ip || (h.hostname && h.hostname !== h.ip && title !== h.hostname)){
+      out += '<div class="ch-sub"><div class="ch-sub-left"><span class="ip-txt">' + esc(h.ip) + '</span>' +
+             (h.hostname && h.hostname !== h.ip && title !== h.hostname ? '<span>· ' + esc(h.hostname) + '</span>' : '') +
+             '</div></div>';
+    }
+    out += '</div>';
+    out += factsHtml(h);
+    out += linkLineHtml(h, canEdit);
+    if(ports.length) out += portsTableHtml(h, q, canEdit);
+    if(connN && nestIsOpen){
+      out += '<div class="nest-wrap"><div class="nest-head"><span>' + esc(t("device.connectedOn", "Dispositivos conectados")) + '</span>';
+      if(connN > 1) out += '<button type="button" data-nest-toggle="' + esc(nestKey) + '">' + esc(nestIsOpen ? t("device.collapse", "Recolher") : t("device.expand", "Expandir")) + '</button>';
+      out += '</div><div class="nest-list">';
+      kids.forEach(function(c){ out += nestItemHtml(c, q, 1, canEdit); });
+      out += '</div></div>';
+    } else if(connN && !nestIsOpen){
+      out += '<div class="nest-wrap"><div class="nest-head"><span>' + esc(t("device.connectedOn", "Dispositivos conectados")) + '</span>' +
+             '<button type="button" data-nest-toggle="' + esc(nestKey) + '">' + esc(t("device.expand", "Expandir")) + '</button></div></div>';
+    }
+    out += '</div>';
+    return out;
+  }
+
   function cardHtml(h, q){
+    if(h && !h.dedicated) return otherCardHtml(h, q);
     var ports = h.ports || [];
     var hostMatch = !q || h.ip.indexOf(q) >= 0 || ("." + h.final).indexOf(q) >= 0 || String(h.alias||"").toLowerCase().indexOf(q) >= 0 || String(h.hostname||"").toLowerCase().indexOf(q) >= 0;
     var shown = hostMatch ? ports : ports.filter(function(pp){ return String(pp.port).indexOf(q) >= 0 || String(pp.name||"").toLowerCase().indexOf(q) >= 0 || String(pp.title||"").toLowerCase().indexOf(q) >= 0 || String(pp.proto||"").toLowerCase().indexOf(q) >= 0; });
@@ -1484,12 +1735,18 @@ function tempColor(t){
     var ded = "", oth = "", dedInactive = "", nInactive = 0, nDed = 0;
     var scanned = !!S.last_scan_at;
     (S.hosts||[]).forEach(function(h){
+      if(!h.dedicated) return;
       var c = cardHtml(h, q);
-      if(h.dedicated){
-        nDed++;
-        if(scanned && !h.online){ nInactive++; if(c) dedInactive += c; }
-        else ded += c;
-      } else { oth += c; }
+      nDed++;
+      if(scanned && !h.online){ nInactive++; if(c) dedInactive += c; }
+      else ded += c;
+    });
+    var others = otherHosts();
+    var byKey = {};
+    others.forEach(function(h){ byKey[hostKey(h)] = h; });
+    others.forEach(function(h){
+      if(h.parent_key && byKey[h.parent_key]) return;
+      oth += otherCardHtml(h, q);
     });
     if(dedInactive && SHOW_INACTIVE_DED) ded += dedInactive;
     var dedEmpty = q ? t("home.dedSearch", "Nenhum servidor dedicado ativo corresponde à busca.") : (nDed && nInactive === nDed ? t("home.dedInactive", "Nenhum servidor dedicado ativo no momento.") : t("home.noRange", "Nenhuma faixa configurada."));
@@ -1606,6 +1863,37 @@ function tempColor(t){
       } else { toast("Porta livre: " + v); }
       return;
     }
+    var focusBtn = ev.target.closest("[data-focus-ip]");
+    if(focusBtn){
+      focusDevice(focusBtn.getAttribute("data-focus-ip"));
+      return;
+    }
+    var nestBtn = ev.target.closest("[data-nest-toggle]");
+    if(nestBtn){
+      var nk = nestBtn.getAttribute("data-nest-toggle");
+      nestOpen[nk] = nestOpen[nk] === false;
+      render();
+      return;
+    }
+    var portsBtn = ev.target.closest("[data-nest-ports]");
+    if(portsBtn){
+      var pk = portsBtn.getAttribute("data-nest-ports");
+      nestPortsOpen[pk] = !nestPortsOpen[pk];
+      render();
+      return;
+    }
+    var unlinkBtn = ev.target.closest("[data-unlink]");
+    if(unlinkBtn){
+      if(!AUTH.authenticated){ openLogin(); return; }
+      saveDeviceLink(unlinkBtn.getAttribute("data-unlink"), null);
+      return;
+    }
+    var devEdit = ev.target.closest("[data-dev-edit]");
+    if(devEdit){
+      if(!AUTH.authenticated){ openLogin(); return; }
+      openDeviceEditor(devEdit.getAttribute("data-dev-edit"));
+      return;
+    }
     var b = ev.target.closest("button.edit");
     if(!b || !AUTH.authenticated) return;
     if(b.dataset.host){
@@ -1647,6 +1935,62 @@ function tempColor(t){
     if($("dlgAlias").returnValue !== "ok" || !editCtx) return;
     var body = Object.assign({}, editCtx, {label: $("alInput").value});
     api("/api/alias", body).then(function(j){ toast(j.ok ? "Nome salvo." : (j.error || "Erro ao salvar")); load(); });
+  });
+
+  var deviceEditIp = null;
+  function parentChoices(child){
+    var list = otherHosts().filter(function(h){ return h.ip !== child.ip; });
+    list.sort(function(a, b){
+      var rank = function(h){
+        if(h.device_type === "router") return 0;
+        if(h.device_type === "ap") return 1;
+        return 2;
+      };
+      var d = rank(a) - rank(b);
+      if(d) return d;
+      return String(a.ip).localeCompare(String(b.ip), undefined, {numeric:true});
+    });
+    return list;
+  }
+  function openDeviceEditor(ip){
+    var h = otherHosts().filter(function(x){ return x.ip === ip; })[0];
+    if(!h) return;
+    deviceEditIp = ip;
+    $("dvTitle").textContent = t("device.editLink", "Editar dispositivo") + " " + ip;
+    $("dvName").value = h.alias || "";
+    var sel = $("dvParent");
+    var html = '<option value="">' + esc(t("device.noLink", "Sem vínculo / Raiz")) + '</option>';
+    parentChoices(h).forEach(function(p){
+      var lab = (p.device_type === "router" || p.device_type === "ap" ? "★ " : "") + (deviceTitle(p) === p.ip ? p.ip : (deviceTitle(p) + " · " + p.ip));
+      html += '<option value="' + esc(p.ip) + '"' + (h.parent_ip === p.ip ? " selected" : "") + '>' + esc(lab) + '</option>';
+    });
+    sel.innerHTML = html;
+    $("dlgDevice").showModal();
+    setTimeout(function(){ $("dvName").focus(); }, 50);
+  }
+  function saveDeviceLink(childIp, parentIp){
+    return api("/api/device-link", {child: childIp, parent: parentIp}).then(function(j){
+      toast(j.ok ? t("device.linkSaved", "Vínculo salvo.") : (j.error || t("common.error", "Erro")));
+      if(j.ok) load();
+      return j;
+    });
+  }
+  function focusDevice(ip){
+    focusDevIp = ip;
+    render();
+    var el = document.querySelector('[data-dev-card="' + ip + '"]');
+    if(el && el.scrollIntoView) el.scrollIntoView({behavior:"smooth", block:"center"});
+    setTimeout(function(){ if(focusDevIp === ip){ focusDevIp = null; render(); } }, 2600);
+  }
+  $("dlgDevice").addEventListener("close", function(){
+    if($("dlgDevice").returnValue !== "ok" || !deviceEditIp) return;
+    var ip = deviceEditIp;
+    var name = $("dvName").value;
+    var parent = $("dvParent").value || null;
+    api("/api/alias", {kind:"host", ip: ip, label: name}).then(function(j){
+      if(!j.ok){ toast(j.error || t("common.error", "Erro")); return; }
+      return saveDeviceLink(ip, parent);
+    });
   });
 
   // Configurações + TrueNAS API Keys + Telegram

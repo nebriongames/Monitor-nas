@@ -29,3 +29,6 @@ def test_normalize_and_translate():
     assert translate("en", "home.others") == "Other devices on the network"
     assert translate("en", "device.router") == "Router"
     assert translate("es", "home.noRange") == "Ningún rango configurado."
+    assert translate("pt-BR", "device.privateMac") == "MAC privado"
+    assert translate("en", "device.connectedTo") == "Connected to"
+    assert translate("es", "device.latency") == "Latencia"
