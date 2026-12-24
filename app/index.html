@@ -24,19 +24,21 @@ header{
 .wrap{max-width:1860px;margin:0 auto;padding:14px 24px}
 @media (max-width:600px){.wrap{padding-left:14px;padding-right:14px}}
 .top{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
-.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.brand{display:flex;align-items:center;gap:12px;min-width:200px;flex:0 0 auto}
+.brand-txt,.title-row,h1{overflow:visible}
 .brand .logo{
   width:38px;height:38px;border-radius:11px;flex:0 0 auto;display:grid;place-items:center;
   background:linear-gradient(135deg,#0ea5e9,#6366f1);box-shadow:0 4px 14px rgba(14,165,233,.28);font-size:19px;
 }
-.brand-txt{min-width:0}
+.brand-txt{min-width:auto;overflow:visible}
 .title-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-h1{font-size:19px;font-weight:700;letter-spacing:-.01em;margin:0;line-height:1.2}
+h1{font-size:19px;font-weight:700;letter-spacing:-.01em;margin:0;line-height:1.2;white-space:nowrap}
 .ro-pill{
   font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:999px;
   background:rgba(148,163,184,.1);border:1px solid var(--line2);color:var(--mut);letter-spacing:.02em;
 }
 .sub{color:var(--mut);font-size:12px;margin-top:3px;line-height:1.35}
+.sub:empty{display:none}
 .actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .vsep{width:1px;height:22px;background:var(--line2);margin:0 2px}
 .user-pill{
@@ -80,7 +82,7 @@ button svg{width:14px;height:14px;flex:0 0 auto}
 /* Toolbar */
 .toolbar{margin:6px 0 16px;position:relative}
 .toolbar svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:15px;height:15px;color:var(--mut);pointer-events:none}
-input[type=search],input[type=text],input[type=password],textarea{
+input[type=search],input[type=text],input[type=password],input[type=number],textarea{
   width:100%;font:inherit;font-size:13.5px;color:var(--txt);background:#0c1527;
   border:1px solid var(--line);border-radius:10px;padding:9px 12px;outline:none;transition:border-color .15s,box-shadow .15s;
 }
@@ -95,7 +97,9 @@ textarea{min-height:92px;resize:vertical;font-family:ui-monospace,SFMono-Regular
 }
 .sect::after{content:"";flex:1;height:1px;background:var(--line)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:14px}
-#gridDed,#gridRemote{grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr))}
+#gridDed,#gridRemote{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:1100px){#gridDed,#gridRemote{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:700px){#gridDed,#gridRemote{grid-template-columns:1fr}}
 .sys-toggle{display:flex;justify-content:flex-end;padding:6px 12px 9px;border-top:1px dashed rgba(148,163,184,.14)}
 .sys-toggle button{font-size:11px;padding:3px 10px;border-radius:999px;border:1px solid rgba(148,163,184,.22);background:rgba(15,23,42,.35);color:#8fa3c4;cursor:pointer;transition:all .15s}
 .sys-toggle button:hover{color:#dbe7fb;border-color:rgba(96,165,250,.45);background:rgba(30,58,138,.25)}
@@ -379,7 +383,14 @@ dialog{
   background:#0e172a;color:var(--txt);border:1px solid var(--line2);border-radius:14px;
   padding:0;max-width:520px;width:calc(100% - 28px);box-shadow:0 20px 55px rgba(0,0,0,.65);
 }
-#dlgCfg{max-width:680px;max-height:calc(100vh - 32px);overflow:auto}
+#dlgCfg{max-width:760px;max-height:calc(100vh - 32px);overflow:auto}
+.cfg-inline{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.cfg-inline input[type=number]{width:110px}
+.plugin-edit,.user-edit,.disc-list{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.plugin-edit .r,.user-edit .r,.disc-item{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:center;padding:7px 8px;border:1px solid var(--line);border-radius:10px;background:rgba(6,10,20,.35)}
+.disc-item{grid-template-columns:1fr auto}
+.disc-item .meta{margin:0}
+.user-edit .r{grid-template-columns:1fr auto}
 .color-schemes{display:flex;flex-direction:column;gap:6px;margin-top:4px}
 .color-row{display:grid;grid-template-columns:28px 1fr 1fr;gap:8px;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:rgba(6,10,20,.35)}
 .color-row .sw{width:22px;height:22px;border-radius:6px;border:1px solid rgba(255,255,255,.18)}
@@ -451,16 +462,21 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:20px 0 24px}
 
 /* ===== Seletor central de abas (Monitor NAS | Storj) — somente logado ===== */
 header .top{position:relative}
+.top-center{min-width:0;max-width:min(760px,100%);flex:1 1 auto}
 .view-switch{
   position:static;
   display:inline-flex;gap:3px;padding:4px;border-radius:999px;
   background:linear-gradient(180deg,rgba(17,29,53,.95),rgba(10,17,32,.95));
   border:1px solid var(--line2);box-shadow:0 6px 22px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.04);
+  max-width:100%;overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap;
+  scrollbar-width:thin;scrollbar-color:#334155 transparent;
 }
+.view-switch::-webkit-scrollbar{height:4px}
+.view-switch::-webkit-scrollbar-thumb{background:#334155;border-radius:999px}
 .view-switch button{
   display:inline-flex;align-items:center;gap:7px;border:0;background:transparent;color:var(--mut);
   font:inherit;font-size:12.5px;font-weight:600;padding:6px 15px;border-radius:999px;cursor:pointer;
-  transition:color .18s,background .18s,box-shadow .18s;white-space:nowrap;
+  transition:color .18s,background .18s,box-shadow .18s;white-space:nowrap;flex:0 0 auto;
 }
 .view-switch button svg{width:15px;height:15px;flex:0 0 auto}
 .view-switch button:hover{color:var(--txt);background:rgba(255,255,255,.04)}
@@ -477,51 +493,57 @@ header .top{position:relative}
 @media (max-width:1180px){
   .view-switch{position:static;transform:none;order:3;margin:2px auto 0}
 }
+@media (max-width:980px){
+  .top{flex-direction:column;align-items:stretch}
+  .brand{width:100%}
+  .actions{width:100%;justify-content:flex-start}
+  .top-center{width:100%;max-width:100%;order:3}
+}
 
 /* estilos de plugins são injetados em tempo de execução */
-/* Paletas sequenciais fixas e leves */
-.nas-style-0 { background-color: #111a2e; border-top: 4px solid #38bdf8; } .title-0 { color: #38bdf8; } .fill-0 { background: #38bdf8; }
-.nas-style-1 { background-color: #17112e; border-top: 4px solid #a855f7; } .title-1 { color: #a855f7; } .fill-1 { background: #a855f7; }
-.nas-style-2 { background-color: #0d1f1a; border-top: 4px solid #4ade80; } .title-2 { color: #4ade80; } .fill-2 { background: #4ade80; }
-.nas-style-3 { background-color: #241a11; border-top: 4px solid #f59e0b; } .title-3 { color: #f59e0b; } .fill-3 { background: #f59e0b; }
-.nas-style-4 { background-color: #241111; border-top: 4px solid #ef4444; } .title-4 { color: #ef4444; } .fill-4 { background: #ef4444; }
-.nas-style-5 { background-color: #24111f; border-top: 4px solid #ec4899; } .title-5 { color: #ec4899; } .fill-5 { background: #ec4899; }
-.nas-style-6 { background-color: #0d2022; border-top: 4px solid #14b8a6; } .title-6 { color: #14b8a6; } .fill-6 { background: #14b8a6; }
+/* Paletas em ordem do arco-íris + cinza com branco */
+.nas-style-0 { background-color: #241111; border-top: 4px solid #ef4444; } .title-0 { color: #ef4444; } .fill-0 { background: #ef4444; }
+.nas-style-1 { background-color: #26150e; border-top: 4px solid #fb923c; } .title-1 { color: #fb923c; } .fill-1 { background: #fb923c; }
+.nas-style-2 { background-color: #241a11; border-top: 4px solid #f59e0b; } .title-2 { color: #f59e0b; } .fill-2 { background: #f59e0b; }
+.nas-style-3 { background-color: #18210f; border-top: 4px solid #a3e635; } .title-3 { color: #a3e635; } .fill-3 { background: #a3e635; }
+.nas-style-4 { background-color: #0d1f1a; border-top: 4px solid #4ade80; } .title-4 { color: #4ade80; } .fill-4 { background: #4ade80; }
+.nas-style-5 { background-color: #0d2022; border-top: 4px solid #14b8a6; } .title-5 { color: #14b8a6; } .fill-5 { background: #14b8a6; }
+.nas-style-6 { background-color: #111a2e; border-top: 4px solid #38bdf8; } .title-6 { color: #38bdf8; } .fill-6 { background: #38bdf8; }
 .nas-style-7 { background-color: #12142b; border-top: 4px solid #6366f1; } .title-7 { color: #6366f1; } .fill-7 { background: #6366f1; }
-.nas-style-8 { background-color: #18210f; border-top: 4px solid #a3e635; } .title-8 { color: #a3e635; } .fill-8 { background: #a3e635; }
-.nas-style-9 { background-color: #26150e; border-top: 4px solid #fb923c; } .title-9 { color: #fb923c; } .fill-9 { background: #fb923c; }
+.nas-style-8 { background-color: #17112e; border-top: 4px solid #a855f7; } .title-8 { color: #a855f7; } .fill-8 { background: #a855f7; }
+.nas-style-9 { background-color: #1a1d24; border-top: 4px solid #f3f4f6; } .title-9 { color: #f3f4f6; } .fill-9 { background: #f3f4f6; }
 /* Colunas "Nós por NAS" da aba Contas Storj: garante que o visual atual não cubra as paletas acima */
-#storjView .sj-nas.nas-style-0{background-color:#111a2e;background-image:none;border-top:4px solid #38bdf8}
-#storjView .sj-nas.nas-style-1{background-color:#17112e;background-image:none;border-top:4px solid #a855f7}
-#storjView .sj-nas.nas-style-2{background-color:#0d1f1a;background-image:none;border-top:4px solid #4ade80}
-#storjView .sj-nas.nas-style-3{background-color:#241a11;background-image:none;border-top:4px solid #f59e0b}
-#storjView .sj-nas.nas-style-4{background-color:#241111;background-image:none;border-top:4px solid #ef4444}
-#storjView .sj-nas.nas-style-5{background-color:#24111f;background-image:none;border-top:4px solid #ec4899}
-#storjView .sj-nas.nas-style-6{background-color:#0d2022;background-image:none;border-top:4px solid #14b8a6}
+#storjView .sj-nas.nas-style-0{background-color:#241111;background-image:none;border-top:4px solid #ef4444}
+#storjView .sj-nas.nas-style-1{background-color:#26150e;background-image:none;border-top:4px solid #fb923c}
+#storjView .sj-nas.nas-style-2{background-color:#241a11;background-image:none;border-top:4px solid #f59e0b}
+#storjView .sj-nas.nas-style-3{background-color:#18210f;background-image:none;border-top:4px solid #a3e635}
+#storjView .sj-nas.nas-style-4{background-color:#0d1f1a;background-image:none;border-top:4px solid #4ade80}
+#storjView .sj-nas.nas-style-5{background-color:#0d2022;background-image:none;border-top:4px solid #14b8a6}
+#storjView .sj-nas.nas-style-6{background-color:#111a2e;background-image:none;border-top:4px solid #38bdf8}
 #storjView .sj-nas.nas-style-7{background-color:#12142b;background-image:none;border-top:4px solid #6366f1}
-#storjView .sj-nas.nas-style-8{background-color:#18210f;background-image:none;border-top:4px solid #a3e635}
-#storjView .sj-nas.nas-style-9{background-color:#26150e;background-image:none;border-top:4px solid #fb923c}
+#storjView .sj-nas.nas-style-8{background-color:#17112e;background-image:none;border-top:4px solid #a855f7}
+#storjView .sj-nas.nas-style-9{background-color:#1a1d24;background-image:none;border-top:4px solid #f3f4f6}
 #storjView .sj-nas[class*="nas-style-"]::before{display:none}
-#storjView .sj-nas .sj-nas-t .nm.title-0,#storjView .sj-nas .sj-nas-b b.title-0{color:#38bdf8}
-#storjView .sj-nas .sj-nas-t .nm.title-1,#storjView .sj-nas .sj-nas-b b.title-1{color:#a855f7}
-#storjView .sj-nas .sj-nas-t .nm.title-2,#storjView .sj-nas .sj-nas-b b.title-2{color:#4ade80}
-#storjView .sj-nas .sj-nas-t .nm.title-3,#storjView .sj-nas .sj-nas-b b.title-3{color:#f59e0b}
-#storjView .sj-nas .sj-nas-t .nm.title-4,#storjView .sj-nas .sj-nas-b b.title-4{color:#ef4444}
-#storjView .sj-nas .sj-nas-t .nm.title-5,#storjView .sj-nas .sj-nas-b b.title-5{color:#ec4899}
-#storjView .sj-nas .sj-nas-t .nm.title-6,#storjView .sj-nas .sj-nas-b b.title-6{color:#14b8a6}
+#storjView .sj-nas .sj-nas-t .nm.title-0,#storjView .sj-nas .sj-nas-b b.title-0{color:#ef4444}
+#storjView .sj-nas .sj-nas-t .nm.title-1,#storjView .sj-nas .sj-nas-b b.title-1{color:#fb923c}
+#storjView .sj-nas .sj-nas-t .nm.title-2,#storjView .sj-nas .sj-nas-b b.title-2{color:#f59e0b}
+#storjView .sj-nas .sj-nas-t .nm.title-3,#storjView .sj-nas .sj-nas-b b.title-3{color:#a3e635}
+#storjView .sj-nas .sj-nas-t .nm.title-4,#storjView .sj-nas .sj-nas-b b.title-4{color:#4ade80}
+#storjView .sj-nas .sj-nas-t .nm.title-5,#storjView .sj-nas .sj-nas-b b.title-5{color:#14b8a6}
+#storjView .sj-nas .sj-nas-t .nm.title-6,#storjView .sj-nas .sj-nas-b b.title-6{color:#38bdf8}
 #storjView .sj-nas .sj-nas-t .nm.title-7,#storjView .sj-nas .sj-nas-b b.title-7{color:#6366f1}
-#storjView .sj-nas .sj-nas-t .nm.title-8,#storjView .sj-nas .sj-nas-b b.title-8{color:#a3e635}
-#storjView .sj-nas .sj-nas-t .nm.title-9,#storjView .sj-nas .sj-nas-b b.title-9{color:#fb923c}
-#storjView .sj-bar i.fill-0{background:#38bdf8}
-#storjView .sj-bar i.fill-1{background:#a855f7}
-#storjView .sj-bar i.fill-2{background:#4ade80}
-#storjView .sj-bar i.fill-3{background:#f59e0b}
-#storjView .sj-bar i.fill-4{background:#ef4444}
-#storjView .sj-bar i.fill-5{background:#ec4899}
-#storjView .sj-bar i.fill-6{background:#14b8a6}
+#storjView .sj-nas .sj-nas-t .nm.title-8,#storjView .sj-nas .sj-nas-b b.title-8{color:#a855f7}
+#storjView .sj-nas .sj-nas-t .nm.title-9,#storjView .sj-nas .sj-nas-b b.title-9{color:#f3f4f6}
+#storjView .sj-bar i.fill-0{background:#ef4444}
+#storjView .sj-bar i.fill-1{background:#fb923c}
+#storjView .sj-bar i.fill-2{background:#f59e0b}
+#storjView .sj-bar i.fill-3{background:#a3e635}
+#storjView .sj-bar i.fill-4{background:#4ade80}
+#storjView .sj-bar i.fill-5{background:#14b8a6}
+#storjView .sj-bar i.fill-6{background:#38bdf8}
 #storjView .sj-bar i.fill-7{background:#6366f1}
-#storjView .sj-bar i.fill-8{background:#a3e635}
-#storjView .sj-bar i.fill-9{background:#fb923c}
+#storjView .sj-bar i.fill-8{background:#a855f7}
+#storjView .sj-bar i.fill-9{background:#f3f4f6}
 /* BSL-42: cards de NAS da aba Servers e Rede com os mesmos 10 esquemas (Storj + Monitor) */
 #monitorView .card.nas-col,#gridDed .card.nas-col,#gridRemote .card.nas-col{background-color:var(--nbg);background-image:none;border-top:4px solid var(--nc);border-color:color-mix(in srgb,var(--nc) 28%,var(--line))}
 #gridDed .card.nas-col .ch,#gridRemote .card.nas-col .ch{background:linear-gradient(180deg,color-mix(in srgb,var(--nc) 11%,transparent),transparent)}
@@ -577,7 +599,7 @@ body > dialog{z-index:100}
       <div class="brand-txt">
         <div class="title-row">
           <h1>Monitor NAS</h1>
-          <span class="ver-pill" id="monVer" title="Versão do sistema Monitor NAS">v1.0.0</span>
+          <span class="ver-pill" id="monVer" title="Versão do sistema Monitor NAS">v1.2.0</span>
           <span class="ro-pill" id="roPill" data-i18n="nav.readonly">Somente leitura</span>
         </div>
         <div class="sub" id="sub">Carregando…</div>
@@ -722,21 +744,54 @@ body > dialog{z-index:100}
 
 <dialog id="dlgCfg"><form method="dialog" class="dlg">
   <h3 data-i18n="nav.settings">Configurações</h3>
-  <label>Faixas de portas por servidor (uma por linha: IP início-fim)</label>
-  <textarea id="cfgRanges" spellcheck="false" placeholder="10.0.0.10 9100-9199"></textarea>
-  <div class="meta">Remova uma linha para tirar a faixa daquele IP. As faixas valem para TCP e UDP.</div>
-  <label>Sub-redes extras (separadas por vírgula). Vazio = sub-rede /24 do IP local</label>
+  <label data-i18n="settings.scanInterval">Intervalo da verificação automática (minutos)</label>
+  <div class="cfg-inline">
+    <input type="number" id="cfgScanMin" min="1" max="1000" step="1" value="1">
+    <span class="meta" data-i18n="settings.scanIntervalHint">Padrão 1. Mínimo 1, máximo 1000.</span>
+  </div>
+  <label data-i18n="settings.maxTabs">Guias de plugins visíveis</label>
+  <div class="cfg-inline">
+    <input type="number" id="cfgMaxTabs" min="1" max="10" step="1" value="5">
+    <span class="meta" data-i18n="settings.maxTabsHint">Padrão 5. Mínimo 1, máximo 10.</span>
+  </div>
+  <label data-i18n="settings.ranges">Faixas de portas por servidor (uma por linha: IP:porta_inicial-porta_final)</label>
+  <textarea id="cfgRanges" spellcheck="false" placeholder="10.0.0.10:9100-9199"></textarea>
+  <div class="meta" data-i18n="settings.rangesHint">Aceita IP:porta_inicial-porta_final para o servidor local e peers na LAN. Remova uma linha para tirar a faixa daquele IP. As faixas valem para TCP e UDP. Servidores externos continuam no modo push.</div>
+  <label data-i18n="settings.subnets">Sub-redes extras (separadas por vírgula). Vazio = sub-rede /24 do IP local</label>
   <input type="text" id="cfgSub" placeholder="10.0.0.0/24, 10.0.1.0/24">
-  <label>Portas extras para verificar (separadas por vírgula)</label>
+  <label data-i18n="settings.extraPorts">Portas extras para verificar (separadas por vírgula)</label>
   <input type="text" id="cfgPorts" placeholder="ex.: 1234, 4567">
   <div class="meta" id="cfgEff" style="margin-top:4px"></div>
-  <label style="margin-top:10px">Métricas remotas e saúde ZFS (TrueNAS API Key opcional)</label>
-  <div class="meta">Com uma API Key somente leitura, o monitor mescla CPU/RAM do agente infos com os erros por HD (R/W/C) e alertas ZFS da API do TrueNAS. A chave fica só no servidor e nunca é exibida. Aparecem apenas os servidores online agora (e os que já têm chave salva). Se a API Key tiver permissão de sistema/reboot, ela também libera o botão <b>↻ Reiniciar</b> nos cartões dos NAS para usuários logados.</div>
+  <label style="margin-top:10px" data-i18n="settings.discoverTitle">Aparelhos da rede</label>
+  <div class="meta" data-i18n="settings.discoverHint">A tela principal mostra só os aparelhos que você adicionar. Use o botão abaixo para identificar o que está na LAN.</div>
+  <div class="cfg-inline">
+    <button type="button" id="btnDiscover" data-i18n="settings.discoverBtn">Identificar aparelhos na minha rede</button>
+  </div>
+  <div class="disc-list" id="discList"></div>
+  <label style="margin-top:10px" data-i18n="settings.pluginsTitle">Plugins (Título + Arquivo)</label>
+  <div class="meta" data-i18n="settings.pluginsHint">Os arquivos são carregados de /data/plugins/. Adicione, edite ou remova os pares.</div>
+  <div class="plugin-edit" id="cfgPlugins"></div>
+  <div class="cfg-inline"><button type="button" id="btnPluginAdd" data-i18n="settings.pluginAdd">Adicionar plugin</button></div>
+  <label style="margin-top:10px" data-i18n="settings.usersTitle">Usuários do painel</label>
+  <div class="user-edit" id="cfgUsers"></div>
+  <div class="cfg-inline">
+    <input type="text" id="newUserName" maxlength="40" placeholder="usuário" data-i18n-placeholder="settings.userName">
+    <input type="password" id="newUserPass" maxlength="128" placeholder="senha" data-i18n-placeholder="settings.userPass">
+    <button type="button" id="btnUserAdd" data-i18n="settings.userAdd">Adicionar usuário</button>
+  </div>
+  <label style="margin-top:10px" data-i18n="settings.backupTitle">Backup da configuração</label>
+  <div class="cfg-inline">
+    <button type="button" id="btnCfgExport" data-i18n="settings.export">Exportar configuração (JSON)</button>
+    <button type="button" id="btnCfgImport" data-i18n="settings.import">Importar configuração (JSON)</button>
+    <input type="file" id="cfgImportFile" accept="application/json,.json" class="hidden">
+  </div>
+  <label style="margin-top:10px" data-i18n="settings.truenasKeys">Métricas remotas e saúde ZFS (TrueNAS API Key opcional)</label>
+  <div class="meta" data-i18n="settings.truenasHint">Com uma API Key somente leitura, o monitor mescla CPU/RAM do agente infos com os erros por HD (R/W/C) e alertas ZFS da API do TrueNAS. A chave fica só no servidor e nunca é exibida. Aparecem apenas os servidores online agora (e os que já têm chave salva). Se a API Key tiver permissão de sistema/reboot, ela também libera o botão Reiniciar nos cartões dos NAS para usuários logados.</div>
   <div class="tk" id="tkList"></div>
-  <label style="margin-top:10px">Alertas automáticos no Telegram</label>
+  <label style="margin-top:10px" data-i18n="settings.telegram">Alertas automáticos no Telegram</label>
   <div class="tg-box">
     <div class="meta" id="tgStatus">Verificando…</div>
-    <button type="button" id="btnTgTest">Testar Telegram</button>
+    <button type="button" id="btnTgTest" data-i18n="settings.tgTest">Testar Telegram</button>
   </div>
   <label style="margin-top:10px" data-i18n="colors.title">Cores dos cards de NAS</label>
   <div class="meta" data-i18n="colors.hint">Os 10 esquemas padrão podem ser personalizados. Fundo e destaque valem para a aba Servidores e Rede e para os plugins.</div>
@@ -747,14 +802,14 @@ body > dialog{z-index:100}
   <label style="margin-top:10px" data-i18n="colors.mapTitle">Esquema por servidor</label>
   <div class="meta" data-i18n="colors.mapHint">Opcional. Sem escolha, o servidor usa a rotação automática dos 10 esquemas.</div>
   <div class="color-map" id="cfgColorMap"></div>
-  <label style="margin-top:10px">Agentes remotos (NAS externos)</label>
+  <label style="margin-top:10px" data-i18n="settings.remoteAgents">Agentes remotos (NAS externos)</label>
   <div class="ra-box" id="raBox">
-    <div class="meta">NAS fora da rede local enviam as métricas do agente <b>infos</b> para esta URL usando o token abaixo. O token é secreto: nunca compartilhe publicamente.</div>
-    <div class="ra-row"><span class="ra-lbl">URL de envio</span><input type="text" id="raUrl" readonly value=""><button type="button" id="raUrlCopy">Copiar</button></div>
-    <div class="ra-row"><span class="ra-lbl">AGENT_TOKEN</span><input type="password" id="raToken" readonly value="" autocomplete="off"><button type="button" id="raTokShow">Mostrar</button><button type="button" id="raTokCopy">Copiar token</button><button type="button" class="warn" id="raTokRotate">Gerar novo token</button></div>
+    <div class="meta" data-i18n="settings.remoteHint">NAS fora da rede local enviam as métricas do agente infos para esta URL usando o token abaixo. O token é secreto: nunca compartilhe publicamente.</div>
+    <div class="ra-row"><span class="ra-lbl" data-i18n="settings.pushUrl">URL de envio</span><input type="text" id="raUrl" readonly value=""><button type="button" id="raUrlCopy" data-i18n="settings.copy">Copiar</button></div>
+    <div class="ra-row"><span class="ra-lbl">AGENT_TOKEN</span><input type="password" id="raToken" readonly value="" autocomplete="off"><button type="button" id="raTokShow" data-i18n="settings.show">Mostrar</button><button type="button" id="raTokCopy" data-i18n="settings.copyToken">Copiar token</button><button type="button" class="warn" id="raTokRotate" data-i18n="settings.rotateToken">Gerar novo token</button></div>
     <div class="ra-list" id="raList"></div>
   </div>
-  <div class="row"><button value="cancel">Cancelar</button><button class="primary" value="ok">Salvar</button></div>
+  <div class="row"><button value="cancel" data-i18n="common.cancel">Cancelar</button><button class="primary" value="ok" data-i18n="common.save">Salvar</button></div>
 </form></dialog>
 
 <div id="ftip" role="tooltip"></div>
@@ -768,19 +823,19 @@ body > dialog{z-index:100}
   var tkDirty = {};
 
   // Tabela única de 10 esquemas de cores dos cards de NAS (Servers e Rede + plugins)
-  // 0 azul · 1 roxo · 2 verde · 3 âmbar · 4 vermelho · 5 rosa/magenta
-  // 6 turquesa/teal · 7 índigo · 8 lima · 9 laranja
+  // 0 vermelho · 1 laranja · 2 amarelo/âmbar · 3 lima · 4 verde
+  // 5 turquesa · 6 azul · 7 índigo · 8 roxo · 9 cinza com branco
   var NAS_COLOR_SCHEMES = [
-    {bg: "#111a2e", accent: "#38bdf8"},
-    {bg: "#17112e", accent: "#a855f7"},
-    {bg: "#0d1f1a", accent: "#4ade80"},
-    {bg: "#241a11", accent: "#f59e0b"},
     {bg: "#241111", accent: "#ef4444"},
-    {bg: "#24111f", accent: "#ec4899"},
-    {bg: "#0d2022", accent: "#14b8a6"},
-    {bg: "#12142b", accent: "#6366f1"},
+    {bg: "#26150e", accent: "#fb923c"},
+    {bg: "#241a11", accent: "#f59e0b"},
     {bg: "#18210f", accent: "#a3e635"},
-    {bg: "#26150e", accent: "#fb923c"}
+    {bg: "#0d1f1a", accent: "#4ade80"},
+    {bg: "#0d2022", accent: "#14b8a6"},
+    {bg: "#111a2e", accent: "#38bdf8"},
+    {bg: "#12142b", accent: "#6366f1"},
+    {bg: "#17112e", accent: "#a855f7"},
+    {bg: "#1a1d24", accent: "#f3f4f6"}
   ];
   function nasColorKey(name, ip){
     var k = String(name == null ? "" : name).toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -1565,6 +1620,7 @@ function tempColor(t){
              return '<button type="button" class="conn-pill" data-nest-toggle="' + esc(nestKey) + '">' + esc(connLbl) + (nestIsOpen ? " ▾" : " ▸") + '</button>';
            })() : '') +
            (canEdit ? '<button class="edit" data-dev-edit="' + esc(h.ip) + '" title="' + esc(t("device.editLink", "Editar dispositivo")) + '">✎</button>' : '') +
+           (canEdit && h.monitored ? '<button type="button" class="edit" data-unmonitor="' + esc(h.ip) + '" title="' + esc(t("settings.removeMonitor", "Remover")) + '">' + esc(t("settings.removeMonitor", "Remover")) + '</button>' : '') +
            '</div></div>';
     out += '<div class="ch-meta">';
     out += devBadgeHtml(h);
@@ -1717,10 +1773,9 @@ function tempColor(t){
   function render(){
     if(!S) return;
     var scanning = S.scanning;
-    $("sub").innerHTML = (scanning ? '<span class="spin"></span>' + esc(t("home.scanning", "Verificando a rede…")) :
-      esc(t("home.autoScan", "Verificação automática a cada")) + " " + Math.round((S.interval_sec||3600)/60) + " min · " + esc(t("home.subnets", "sub-redes")) + ": " + esc((S.subnets_effective||[]).join(", "))) +
-      (S.docker && S.docker.available ? ' · Docker: ' + S.docker.containers + ' containers' : ' · Docker: ' + esc(t("home.dockerOff", "indisponível"))) +
-      (S.last_error ? ' · <span class="st-stopped">erro: ' + esc(S.last_error) + '</span>' : '');
+    $("sub").innerHTML = scanning
+      ? ('<span class="spin"></span>' + esc(t("home.scanning", "Verificando a rede…")))
+      : (S.last_error ? ('<span class="st-stopped">erro: ' + esc(S.last_error) + '</span>') : '');
     $("sHosts").textContent = S.totals ? S.totals.hosts : "–";
     $("sPorts").textContent = S.totals ? S.totals.ports : "–";
     $("sLast").textContent = S.last_scan_at ? S.last_scan_at + (S.last_duration_sec != null ? " (" + S.last_duration_sec + "s)" : "") : (scanning ? t("home.inProgress", "em andamento") : "–");
@@ -1752,7 +1807,7 @@ function tempColor(t){
     var dedEmpty = q ? t("home.dedSearch", "Nenhum servidor dedicado ativo corresponde à busca.") : (nDed && nInactive === nDed ? t("home.dedInactive", "Nenhum servidor dedicado ativo no momento.") : t("home.noRange", "Nenhuma faixa configurada."));
     $("gridDed").innerHTML = ded || '<div class="panel">' + dedEmpty + '</div>';
     updateInactiveToggle(nInactive);
-    $("grid").innerHTML = oth || '<div class="panel">' + (!S.last_scan_at ? t("home.firstScan", "Primeira verificação em andamento…") : (q ? t("home.otherSearch", "Nenhum outro dispositivo corresponde à busca.") : t("home.noOthers", "Nenhum outro dispositivo ativo encontrado."))) + '</div>';
+    $("grid").innerHTML = oth || '<div class="panel">' + (q ? t("home.otherSearch", "Nenhum outro dispositivo corresponde à busca.") : t("home.noOthers", "Nenhum aparelho adicionado ao monitor. Use Configurações para identificar a rede.")) + '</div>';
     $("foot").textContent = t("home.serverTime", "Hora do servidor") + ": " + (S.server_time || "") + " (America/Sao_Paulo)";
     renderRemote();
     updateMonitorVer();
@@ -2000,7 +2055,7 @@ function tempColor(t){
     var keys = (cfgData && cfgData.truenas_keys) || {};
     var allIps = Object.keys(ranges).sort();
     tkDirty = {};
-    if(!allIps.length){ box.innerHTML = '<div class="meta">Nenhum servidor com faixa dedicada.</div>'; return; }
+    if(!allIps.length){ box.innerHTML = '<div class="meta">' + esc(t("settings.noDedicated", "Nenhum servidor com faixa dedicada.")) + '</div>'; return; }
     // mostra só servidores em uso (online no scan atual) ou que já tenham API Key salva
     var ips = allIps.filter(function(ip){
       var h = ((S && S.hosts) || []).filter(function(x){ return x.ip === ip; })[0];
@@ -2124,16 +2179,21 @@ function tempColor(t){
     api("/api/config", null, 10000).then(function(j){
       if(!j || !j.ok){ toast((j && j.error) || "Erro ao carregar configurações."); return; }
       var ranges = j.ip_ranges || {};
-      $("cfgRanges").value = Object.keys(ranges).sort().map(function(ip){ return ip + " " + ranges[ip][0] + "-" + ranges[ip][1]; }).join("\n");
+      $("cfgRanges").value = Object.keys(ranges).sort().map(function(ip){ return ip + ":" + ranges[ip][0] + "-" + ranges[ip][1]; }).join("\n");
       $("cfgSub").value = (j.subnets || []).join(", ");
       $("cfgPorts").value = (j.extra_ports || []).join(", ");
-      $("cfgEff").textContent = "Em uso agora: " + (j.subnets_effective || []).join(", ");
+      $("cfgEff").textContent = t("settings.inUse", "Em uso agora") + ": " + (j.subnets_effective || []).join(", ");
+      if($("cfgScanMin")) $("cfgScanMin").value = clampScanMin(j.scan_interval_min);
+      if($("cfgMaxTabs")) $("cfgMaxTabs").value = clampTabs(j.max_plugin_tabs);
+      renderPluginEditor(j.plugins || []);
+      renderUsers();
+      renderDiscoverList();
       renderTk(j);
       renderColorEditor(j.nas_colors || {});
       var tg = j.telegram || {};
       $("tgStatus").textContent = tg.configured
-        ? ("Ativo · Grupo " + (tg.chat_id || "-") + " (notifica novos erros, queda e recuperação de NAS)")
-        : "Não configurado no servidor.";
+        ? (t("settings.tgOn", "Ativo") + " · " + (tg.chat_id || "-"))
+        : t("settings.tgOff", "Não configurado no servidor.");
       $("btnTgTest").disabled = !tg.configured;
       $("dlgCfg").showModal();
     });
@@ -2168,12 +2228,168 @@ function tempColor(t){
       else if(ins[i].value.trim()){ tk[ip] = {key: ins[i].value.trim(), scheme: "https", port: 443}; }
     }
     for(var k in tkDirty){ if(tkDirty[k].remove) tk[k] = {remove: true}; }
-    api("/api/config", {subnets: $("cfgSub").value, extra_ports: $("cfgPorts").value, ip_ranges: $("cfgRanges").value, truenas_keys: tk, nas_color_schemes: collectColorSchemes(), nas_color_map: collectColorMap()}).then(function(j){
+    api("/api/config", {subnets: $("cfgSub").value, extra_ports: $("cfgPorts").value, ip_ranges: $("cfgRanges").value, truenas_keys: tk, nas_color_schemes: collectColorSchemes(), nas_color_map: collectColorMap(), scan_interval_min: clampScanMin($("cfgScanMin") && $("cfgScanMin").value), max_plugin_tabs: clampTabs($("cfgMaxTabs") && $("cfgMaxTabs").value), plugins: collectPlugins()}).then(function(j){
       toast(j.ok ? "Configuração salva. Vale a partir da próxima verificação." : (j.error || "Erro ao salvar"));
       if(j && j.nas_colors) applyNasColorSchemes(j.nas_colors);
       load();
+      loadPlugins();
     });
   });
+
+  function clampScanMin(v){
+    var n = parseInt(v, 10);
+    if(isNaN(n)) n = 1;
+    if(n < 1) n = 1;
+    if(n > 1000) n = 1000;
+    return n;
+  }
+  function clampTabs(v){
+    var n = parseInt(v, 10);
+    if(isNaN(n)) n = 5;
+    if(n < 1) n = 1;
+    if(n > 10) n = 10;
+    return n;
+  }
+  function renderPluginEditor(list){
+    var box = $("cfgPlugins"); if(!box) return;
+    list = Array.isArray(list) ? list : [];
+    if(!list.length) list = [{title: "Contas Storj", file: "storj.py"}];
+    box.innerHTML = list.map(function(p, i){
+      return '<div class="r" data-plugin-row="' + i + '">' +
+        '<input type="text" data-plugin-title maxlength="80" value="' + esc(p.title || "") + '" placeholder="Título">' +
+        '<input type="text" data-plugin-file maxlength="80" value="' + esc(p.file || "") + '" placeholder="arquivo.py">' +
+        '<button type="button" data-plugin-rm="' + i + '">' + esc(t("settings.removeMonitor", "Remover")) + '</button></div>';
+    }).join("");
+  }
+  function collectPlugins(){
+    var rows = $("cfgPlugins") ? $("cfgPlugins").querySelectorAll("[data-plugin-row]") : [];
+    var out = [];
+    for(var i = 0; i < rows.length; i++){
+      var title = (rows[i].querySelector("[data-plugin-title]") || {}).value || "";
+      var file = (rows[i].querySelector("[data-plugin-file]") || {}).value || "";
+      if(String(file).trim()) out.push({title: String(title).trim(), file: String(file).trim()});
+    }
+    return out;
+  }
+  if($("btnPluginAdd")) $("btnPluginAdd").addEventListener("click", function(){
+    var list = collectPlugins();
+    list.push({title: "", file: ""});
+    renderPluginEditor(list);
+  });
+  if($("cfgPlugins")) $("cfgPlugins").addEventListener("click", function(ev){
+    var b = ev.target.closest ? ev.target.closest("button[data-plugin-rm]") : null;
+    if(!b) return;
+    var list = collectPlugins();
+    list.splice(parseInt(b.getAttribute("data-plugin-rm"), 10), 1);
+    renderPluginEditor(list);
+  });
+  function renderUsers(){
+    var box = $("cfgUsers"); if(!box) return;
+    api("/api/users").then(function(j){
+      var users = (j && j.users) || [];
+      box.innerHTML = users.map(function(u){
+        return '<div class="r"><span>' + esc(u.username) + '</span><button type="button" data-user-rm="' + esc(u.username) + '">' + esc(t("settings.removeMonitor", "Remover")) + '</button></div>';
+      }).join("") || '<div class="meta">Nenhum usuário.</div>';
+    }).catch(function(){ box.innerHTML = '<div class="meta">Não foi possível listar usuários.</div>'; });
+  }
+  if($("cfgUsers")) $("cfgUsers").addEventListener("click", function(ev){
+    var b = ev.target.closest ? ev.target.closest("button[data-user-rm]") : null;
+    if(!b) return;
+    api("/api/users", {action: "remove", username: b.getAttribute("data-user-rm")}).then(function(j){
+      toast(j && j.ok ? "Usuário removido." : ((j && j.error) || "Erro ao remover usuário."));
+      renderUsers();
+    });
+  });
+  if($("btnUserAdd")) $("btnUserAdd").addEventListener("click", function(){
+    api("/api/users", {action: "add", username: $("newUserName").value, password: $("newUserPass").value}).then(function(j){
+      toast(j && j.ok ? "Usuário adicionado." : ((j && j.error) || "Erro ao adicionar usuário."));
+      if(j && j.ok){ $("newUserName").value = ""; $("newUserPass").value = ""; renderUsers(); }
+    });
+  });
+  function renderDiscoverList(payload){
+    var box = $("discList"); if(!box) return;
+    var draw = function(j){
+      var hosts = ((j && j.hosts) || []).filter(function(h){ return h && h.ip && !h.dedicated && h.ip !== (S && S.local_ip); });
+      var monitored = {};
+      ((j && j.monitored_devices) || (S && S.monitored_devices) || []).forEach(function(ip){ monitored[ip] = 1; });
+      if(j && j.running){ box.innerHTML = '<div class="meta">' + esc(t("settings.discovering", "Identificando aparelhos na rede…")) + '</div>'; return; }
+      if(!hosts.length){ box.innerHTML = '<div class="meta">' + esc(t("settings.discoverEmpty", "Nenhum aparelho identificado ainda.")) + '</div>'; return; }
+      box.innerHTML = hosts.map(function(h){
+        var name = h.alias || h.hostname || h.ip;
+        var vendor = h.device_vendor || h.mac || "";
+        var lat = h.ping_ms != null ? (h.ping_ms + " ms") : "—";
+        var added = !!monitored[h.ip];
+        return '<div class="disc-item"><div><strong>' + esc(name) + '</strong><div class="meta">' +
+          esc(h.ip) + (h.mac ? " · " + esc(h.mac) : "") + (vendor ? " · " + esc(vendor) : "") + " · " + esc(lat) +
+          '</div></div>' + (added ? '<span class="meta">No monitor</span>' : '<button type="button" data-monitor-add="' + esc(h.ip) + '">' + esc(t("settings.addMonitor", "Adicionar ao monitor")) + '</button>') +
+          '</div>';
+      }).join("");
+    };
+    if(payload){ draw(payload); return; }
+    api("/api/discover").then(draw).catch(function(){ box.innerHTML = ""; });
+  }
+  if($("btnDiscover")) $("btnDiscover").addEventListener("click", function(){
+    var b = $("btnDiscover");
+    b.disabled = true;
+    api("/api/discover", {}).then(function(j){
+      if(!j || !j.ok){ toast((j && (j.error || j.message)) || "Não foi possível iniciar a identificação."); b.disabled = false; return; }
+      var poll = function(){
+        api("/api/discover").then(function(st){
+          renderDiscoverList(st);
+          if(st && st.running) setTimeout(poll, 1200);
+          else b.disabled = false;
+        }).catch(function(){ b.disabled = false; });
+      };
+      poll();
+    }).catch(function(){ b.disabled = false; });
+  });
+  if($("discList")) $("discList").addEventListener("click", function(ev){
+    var b = ev.target.closest ? ev.target.closest("button[data-monitor-add]") : null;
+    if(!b) return;
+    api("/api/monitor-device", {ip: b.getAttribute("data-monitor-add")}).then(function(j){
+      toast(j && j.ok ? "Aparelho adicionado ao monitor." : ((j && j.error) || "Erro ao adicionar."));
+      renderDiscoverList();
+      load();
+    });
+  });
+  document.addEventListener("click", function(ev){
+    var b = ev.target.closest ? ev.target.closest("button[data-unmonitor]") : null;
+    if(!b || !AUTH.authenticated) return;
+    api("/api/unmonitor-device", {ip: b.getAttribute("data-unmonitor")}).then(function(j){
+      toast(j && j.ok ? "Aparelho removido do monitor." : ((j && j.error) || "Erro ao remover."));
+      load();
+    });
+  });
+  if($("btnCfgExport")) $("btnCfgExport").addEventListener("click", function(){
+    fetch("/api/config/export", {credentials: "same-origin"}).then(function(r){
+      if(!r.ok) throw new Error("export");
+      return r.blob();
+    }).then(function(bl){
+      var url = URL.createObjectURL(bl);
+      var a = document.createElement("a"); a.href = url; a.download = "monitor-nas-config.json";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(url); }, 3000);
+    }).catch(function(){ toast("Não foi possível exportar a configuração."); });
+  });
+  if($("btnCfgImport")) $("btnCfgImport").addEventListener("click", function(){ $("cfgImportFile").click(); });
+  if($("cfgImportFile")) $("cfgImportFile").addEventListener("change", function(){
+    var f = $("cfgImportFile").files && $("cfgImportFile").files[0];
+    if(!f) return;
+    var reader = new FileReader();
+    reader.onload = function(){
+      var parsed;
+      try{ parsed = JSON.parse(String(reader.result || "")); }
+      catch(e){ toast("JSON inválido."); return; }
+      api("/api/config/import", parsed).then(function(j){
+        toast(j && j.ok ? "Configuração importada." : ((j && j.error) || "Falha ao importar."));
+        if(j && j.ok){ load(); loadPlugins(); }
+      });
+    };
+    reader.readAsText(f);
+    $("cfgImportFile").value = "";
+  });
+  if($("cfgScanMin")) $("cfgScanMin").addEventListener("change", function(){ $("cfgScanMin").value = clampScanMin($("cfgScanMin").value); });
+  if($("cfgMaxTabs")) $("cfgMaxTabs").addEventListener("change", function(){ $("cfgMaxTabs").value = clampTabs($("cfgMaxTabs").value); });
 
   // Floating tooltip
   (function(){
@@ -2697,13 +2913,13 @@ function tempColor(t){
   function raLoadConfig(){
     if(!AUTH.authenticated) return;
     $("raList").textContent = "Carregando…";
-    $("raToken").type = "password"; $("raTokShow").textContent = "Mostrar";
+    $("raToken").type = "password"; $("raTokShow").textContent = t("settings.show", "Mostrar");
     api("/api/remote/config", null, 10000).then(function(j){
       if(!j || !j.ok){ $("raList").textContent = (j && j.error) || "Não foi possível carregar os agentes remotos."; return; }
       $("raUrl").value = j.push_url || "";
       $("raToken").value = j.token || "";
       var ag = j.agents || [];
-      if(!ag.length){ $("raList").innerHTML = "Nenhum NAS remoto enviou dados ainda."; return; }
+      if(!ag.length){ $("raList").innerHTML = t("settings.noRemote", "Nenhum NAS remoto enviou dados ainda."); return; }
       $("raList").innerHTML = "<div>NAS remotos cadastrados:</div>" + ag.map(function(a){
         return '<div><span class="' + (a.online ? 'ok' : 'bad') + '">●</span> <b>' + esc(a.nas_name) + '</b> (' + esc(a.nas_id) + ')' + (a.site ? ' · ' + esc(a.site) : '') +
           ' · ' + (a.online ? 'online' : 'offline') + ' · último envio ' + esc(remoteAgeTxt(a.last_seen_sec)) + '</div>';
@@ -2717,7 +2933,7 @@ function tempColor(t){
     $("raTokShow").addEventListener("click", function(){
       var i = $("raToken"), show = i.type === "password";
       i.type = show ? "text" : "password";
-      $("raTokShow").textContent = show ? "Ocultar" : "Mostrar";
+      $("raTokShow").textContent = show ? t("settings.hide", "Ocultar") : t("settings.show", "Mostrar");
     });
     $("raTokRotate").addEventListener("click", function(){
       if(!AUTH.authenticated) return;

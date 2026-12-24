@@ -16,16 +16,16 @@
   var SJ_OWNER_COLORS = {A: "#0ea5e9", B: "#8b5cf6"};
   // Tabela única de 10 esquemas (mesma do Monitor NAS). Prefere window.MonitorNAS quando disponível.
   var NAS_COLOR_SCHEMES = [
-    {bg: "#111a2e", accent: "#38bdf8"},
-    {bg: "#17112e", accent: "#a855f7"},
-    {bg: "#0d1f1a", accent: "#4ade80"},
-    {bg: "#241a11", accent: "#f59e0b"},
     {bg: "#241111", accent: "#ef4444"},
-    {bg: "#24111f", accent: "#ec4899"},
-    {bg: "#0d2022", accent: "#14b8a6"},
-    {bg: "#12142b", accent: "#6366f1"},
+    {bg: "#26150e", accent: "#fb923c"},
+    {bg: "#241a11", accent: "#f59e0b"},
     {bg: "#18210f", accent: "#a3e635"},
-    {bg: "#26150e", accent: "#fb923c"}
+    {bg: "#0d1f1a", accent: "#4ade80"},
+    {bg: "#0d2022", accent: "#14b8a6"},
+    {bg: "#111a2e", accent: "#38bdf8"},
+    {bg: "#12142b", accent: "#6366f1"},
+    {bg: "#17112e", accent: "#a855f7"},
+    {bg: "#1a1d24", accent: "#f3f4f6"}
   ];
   if(H.NAS_COLOR_SCHEMES && H.NAS_COLOR_SCHEMES.length === 10) NAS_COLOR_SCHEMES = H.NAS_COLOR_SCHEMES;
   var SJ_PALETTE_COLORS = NAS_COLOR_SCHEMES.map(function(s){ return s.accent; });

@@ -12,10 +12,14 @@ def test_dockerfile_and_compose_exist():
     assert "entrypoint.py" in df
     assert "DATA_DIR" in df
     compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
-    assert "MODE: host" in compose
-    assert "MODE: peer" in compose
-    assert "MODE: externo" in compose
+    assert "ROLE: central" in compose
+    assert "ROLE: peer" in compose
+    assert "ROLE: externo" in compose
     assert "network_mode: host" in compose
+    assert "NODE_ID:" not in compose
+    assert "MAX_PLUGIN_TABS" not in compose
+    assert "ENABLE_STORJ_PLUGIN" not in compose
+    assert "TRUENAS_VERIFY_SSL" not in compose
     assert "/sys:/sys:ro" in compose
     dockerignore = (ROOT / ".dockerignore").read_text(encoding="utf-8")
     assert ".git" in dockerignore
@@ -31,6 +35,8 @@ def test_python_sources_compile():
         ROOT / "app" / "plugins.py",
         ROOT / "app" / "truenas_client.py",
         ROOT / "app" / "i18n.py",
+        ROOT / "app" / "runtime_cfg.py",
+        ROOT / "app" / "lan_devices.py",
         ROOT / "plugins" / "storj.py",
     ]
     for f in files:

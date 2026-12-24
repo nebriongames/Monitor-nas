@@ -27,7 +27,7 @@ PLUGIN = {
         '<ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(-28 12 12)"/>'
         '<circle cx="20.8" cy="7.4" r="1.3" fill="currentColor" stroke="none"/></svg>'
     ),
-    "version": "1.1.0",
+    "version": "1.2.0",
     "order": 10,
 }
 

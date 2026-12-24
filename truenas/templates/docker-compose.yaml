@@ -1,22 +1,21 @@
+# network_mode: host é do Docker (scan da LAN + https://127.0.0.1 do TrueNAS).
+# ROLE é o papel do Monitor NAS: central, peer ou externo.
 services:
   monitor-nas:
     image: ghcr.io/nebriongames/monitor-nas:latest
     restart: unless-stopped
     network_mode: host
     environment:
-      MODE: {{ values.mode }}
+      ROLE: {{ values.role | default("central") }}
       DATA_DIR: /data
       NODE_NAME: {{ values.node_name }}
-      NODE_ID: {{ values.node_id | default("nas-1") }}
       NODE_IP: {{ values.node_ip | default("") }}
-      PORT: "{% if values.mode == 'host' %}{{ values.port | default(9184) }}{% else %}{{ values.peer_port | default(9384) }}{% endif %}"
+      PORT: "{% if values.role == 'central' %}{{ values.port | default(9184) }}{% else %}{{ values.peer_port | default(9384) }}{% endif %}"
       PUSH_URL: {{ values.push_url | default("") }}
       AGENT_TOKEN: {{ values.agent_token | default("") }}
       API_KEY: {{ values.api_key | default("") }}
-      ENABLE_STORJ_PLUGIN: "{{ values.enable_storj | default(true) }}"
-      MAX_PLUGIN_TABS: "{{ values.max_plugin_tabs | default(4) }}"
+      PLUGINS: "{{ values.plugins | default('Contas Storj=storj.py') }}"
       DEFAULT_LANGUAGE: {{ values.default_language | default("pt-BR") }}
-      TRUENAS_VERIFY_SSL: "false"
       TRUENAS_URL: https://127.0.0.1
     volumes:
       - {{ values.data_dir }}:/data

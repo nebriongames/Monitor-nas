@@ -38,11 +38,12 @@ import sys
 if APP_DIR not in sys.path:
     sys.path.insert(0, APP_DIR)
 import lan_devices
+import runtime_cfg
 DATA_DIR = os.path.abspath(os.environ.get("DATA_DIR", "/data"))
 CONFIG_DIR = os.path.join(DATA_DIR, "config")
 HISTORY_DIR = os.path.join(DATA_DIR, "history")
 # BSL-43: versão do sistema Monitor NAS (exibida no cabeçalho e no card do host)
-MONITOR_VERSION = os.environ.get("MONITOR_VERSION", "1.1.0")
+MONITOR_VERSION = os.environ.get("MONITOR_VERSION", "1.2.0")
 CONFIG_PATH = os.path.join(CONFIG_DIR, "config.json")
 LAST_SCAN_PATH = os.path.join(HISTORY_DIR, "last_scan.json")
 INDEX_PATH = os.path.join(APP_DIR, "index.html")
@@ -71,7 +72,7 @@ PROC_NET = os.environ.get("PROC_NET", "/proc/net")
 
 PORT = int(os.environ.get("PORT", "9184"))
 BIND = os.environ.get("BIND", "0.0.0.0")
-SCAN_INTERVAL_SEC = int(os.environ.get("SCAN_INTERVAL_SEC", "3600"))
+SCAN_INTERVAL_SEC = int(os.environ.get("SCAN_INTERVAL_SEC", "60"))
 def _detect_local_ip():
     env = (os.environ.get("LOCAL_IP") or os.environ.get("NODE_IP") or "").strip()
     if env:
@@ -126,7 +127,7 @@ NON_WEB_PORTS = {21, 22, 23, 25, 53, 110, 139, 143, 445, 515, 548, 554, 631,
 
 DEFAULT_IP_RANGES = {}
 DEFAULT_ALIASES = {}
-CONFIG_VERSION = 2
+CONFIG_VERSION = 3
 
 DEFAULT_CONFIG = {
     "version": CONFIG_VERSION,
@@ -139,10 +140,15 @@ DEFAULT_CONFIG = {
     "nas_color_schemes": None,
     "nas_color_map": {},
     "device_links": {},
+    "scan_interval_min": runtime_cfg.SCAN_INTERVAL_MIN_DEFAULT,
+    "max_plugin_tabs": runtime_cfg.MAX_PLUGIN_TABS_DEFAULT,
+    "plugins": [dict(x) for x in runtime_cfg.DEFAULT_PLUGINS],
+    "monitored_devices": [],
 }
 
 _lock = threading.RLock()
 _scan_lock = threading.Lock()
+_discovery = {"running": False, "hosts": [], "at": None, "error": None}
 _state = {
     "scanning": False,
     "scan_started_at": None,
@@ -282,6 +288,26 @@ def load_config():
         out["nas_color_schemes"] = None
         out["nas_color_map"] = {}
     out["device_links"] = lan_devices.sanitize_device_links(cfg.get("device_links"))
+    if "scan_interval_min" in cfg:
+        out["scan_interval_min"] = runtime_cfg.clamp_scan_interval_min(cfg.get("scan_interval_min"))
+    elif os.environ.get("SCAN_INTERVAL_SEC"):
+        try:
+            out["scan_interval_min"] = runtime_cfg.clamp_scan_interval_min(int(os.environ.get("SCAN_INTERVAL_SEC")) // 60 or 1)
+        except Exception:
+            out["scan_interval_min"] = runtime_cfg.SCAN_INTERVAL_MIN_DEFAULT
+    else:
+        out["scan_interval_min"] = runtime_cfg.SCAN_INTERVAL_MIN_DEFAULT
+    if "max_plugin_tabs" in cfg:
+        out["max_plugin_tabs"] = runtime_cfg.clamp_max_plugin_tabs(cfg.get("max_plugin_tabs"))
+    elif os.environ.get("MAX_PLUGIN_TABS"):
+        out["max_plugin_tabs"] = runtime_cfg.clamp_max_plugin_tabs(os.environ.get("MAX_PLUGIN_TABS"))
+    else:
+        out["max_plugin_tabs"] = runtime_cfg.MAX_PLUGIN_TABS_DEFAULT
+    if "plugins" in cfg:
+        out["plugins"] = runtime_cfg.sanitize_plugins(cfg.get("plugins"), fallback_env=False)
+    else:
+        out["plugins"] = runtime_cfg.sanitize_plugins(None, fallback_env=True)
+    out["monitored_devices"] = runtime_cfg.sanitize_monitored_devices(cfg.get("monitored_devices"))
     out["version"] = CONFIG_VERSION
     if changed:
         try:
@@ -2080,9 +2106,17 @@ def scan_once(trigger="auto"):
         dmap, dinfo = docker_ports()
         lsock, linfo = local_listening()
 
+        monitored = runtime_cfg.sanitize_monitored_devices(cfg.get("monitored_devices"))
+        discover_all = trigger == "discover"
         targets = []
-        for n in nets:
-            targets.extend(str(h) for h in n.hosts())
+        if discover_all:
+            for n in nets:
+                targets.extend(str(h) for h in n.hosts())
+        else:
+            targets.extend(dedicated)
+            targets.extend(monitored)
+            if LOCAL_IP:
+                targets.append(LOCAL_IP)
         targets = list(dict.fromkeys(targets))
         tset = set(targets)
 
@@ -2123,8 +2157,10 @@ def scan_once(trigger="auto"):
                 alive.add(ip)
         alive.add(LOCAL_IP)
 
-        # servidores dedicados são sempre verificados (mesmo se não responderam à descoberta)
-        scan_hosts = set(alive) | set(dedicated)
+        # servidores dedicados e aparelhos adicionados ao monitor são sempre verificados
+        scan_hosts = set(alive) | set(dedicated) | set(monitored)
+        if not discover_all:
+            scan_hosts = set(dedicated) | set(monitored) | {LOCAL_IP} | (alive & (set(dedicated) | set(monitored) | {LOCAL_IP}))
 
         extra = []
         for p in cfg.get("extra_ports") or []:
@@ -2396,7 +2432,18 @@ def scan_once(trigger="auto"):
         dur = round(time.time() - t0, 1)
         end = now_local()
         with _lock:
-            _state["hosts"] = hosts
+            if discover_all:
+                _discovery["hosts"] = hosts
+                _discovery["at"] = fmt(end)
+                _discovery["error"] = None
+                keep = set(dedicated) | set(monitored) | {LOCAL_IP}
+                merged = {h["ip"]: h for h in (_state.get("hosts") or []) if h.get("ip") in keep}
+                for h in hosts:
+                    if h.get("ip") in keep:
+                        merged[h["ip"]] = h
+                _state["hosts"] = list(merged.values())
+            else:
+                _state["hosts"] = hosts
             _state["docker"] = dinfo
             _state["local_sockets"] = linfo
             _state["subnets"] = [str(n) for n in nets]
@@ -2759,12 +2806,27 @@ def _watchdog_soon():
 
 
 
+def current_scan_interval_sec():
+    try:
+        cfg = load_config()
+        minutes = runtime_cfg.clamp_scan_interval_min(cfg.get("scan_interval_min"))
+        return max(60, minutes * 60)
+    except Exception:
+        return max(60, int(SCAN_INTERVAL_SEC or 60))
+
+
 def scheduler():
     scan_once("inicial")
     while True:
+        interval = current_scan_interval_sec()
         with _lock:
-            _state["next_scan_epoch"] = time.time() + SCAN_INTERVAL_SEC
-        time.sleep(SCAN_INTERVAL_SEC)
+            _state["next_scan_epoch"] = time.time() + interval
+        slept = 0
+        while slept < interval:
+            step = min(5, interval - slept)
+            time.sleep(step)
+            slept += step
+            interval = current_scan_interval_sec()
         scan_once("hora")
 
 
@@ -6441,9 +6503,20 @@ def build_state(authenticated=False):
     except Exception:
         pass
     st["device_links"] = lan_devices.sanitize_device_links(cfg.get("device_links")) if authenticated else {}
+    monitored = set(runtime_cfg.sanitize_monitored_devices(cfg.get("monitored_devices")))
+    filtered = []
+    for h in st["hosts"]:
+        ip = h.get("ip")
+        if h.get("dedicated") or ip in monitored:
+            h["monitored"] = (not h.get("dedicated")) and ip in monitored
+            filtered.append(h)
+    st["hosts"] = filtered
+    st["monitored_devices"] = sorted(monitored, key=ip_key) if authenticated else []
     st["hosts"].sort(key=lambda h: ((0, h["pinned"]) if h["pinned"] is not None else (1, 0)) + ip_key(h["ip"]))
     st["local_ip"] = LOCAL_IP
-    st["interval_sec"] = SCAN_INTERVAL_SEC
+    st["interval_sec"] = current_scan_interval_sec()
+    st["scan_interval_min"] = runtime_cfg.clamp_scan_interval_min(cfg.get("scan_interval_min"))
+    st["max_plugin_tabs"] = runtime_cfg.clamp_max_plugin_tabs(cfg.get("max_plugin_tabs"))
     st["subnets_config"] = (cfg.get("subnets") or []) if authenticated else []
     st["subnets_effective"] = [str(n) for n in effective_subnets(cfg)]
     st["extra_ports"] = (cfg.get("extra_ports") or []) if authenticated else []
@@ -6509,9 +6582,11 @@ def parse_ip_ranges(val):
             ln = ln.strip()
             if not ln:
                 continue
-            m = re.match(r"^(\S+)\s*(?:[=>:]+|\s)\s*(\d+)\s*(?:-|a|–|até)\s*(\d+)\s*$", ln, re.I)
+            m = re.match(r"^(\d{1,3}(?:\.\d{1,3}){3})\s*[:\s=]+\s*(\d+)\s*(?:-|a|–|até)\s*(\d+)\s*$", ln, re.I)
             if not m:
-                raise ValueError("Linha inválida: %s (use: 10.0.0.10 9100-9199)" % ln)
+                m = re.match(r"^(\S+)\s*(?:[=>:]+|\s)\s*(\d+)\s*(?:-|a|–|até)\s*(\d+)\s*$", ln, re.I)
+            if not m:
+                raise ValueError("Linha inválida: %s (use: 10.0.0.10:9100-9199)" % ln)
             items.append((m.group(1), [m.group(2), m.group(3)]))
     for ip, v in items:
         ip = str(ip).strip()
@@ -8298,7 +8373,50 @@ class Handler(BaseHTTPRequestHandler):
                 "truenas_keys": truenas_public(cfg),
                 "telegram": (lambda tg: {"configured": bool(tg), "enabled": bool(tg and tg.get("enabled", True)), "chat_id": tg.get("chat_id") if tg else None})(_load_telegram()),
                 "nas_colors": __import__("nas_colors").public_payload(cfg),
+                "scan_interval_min": runtime_cfg.clamp_scan_interval_min(cfg.get("scan_interval_min")),
+                "max_plugin_tabs": runtime_cfg.clamp_max_plugin_tabs(cfg.get("max_plugin_tabs")),
+                "plugins": runtime_cfg.sanitize_plugins(cfg.get("plugins"), fallback_env=False),
+                "monitored_devices": runtime_cfg.sanitize_monitored_devices(cfg.get("monitored_devices")),
             })
+        if path == "/api/discover":
+            _, sess = self._require_auth(check_csrf=False)
+            if not sess:
+                return
+            with _lock:
+                payload = {
+                    "ok": True,
+                    "running": bool(_discovery.get("running") or _state.get("scanning")),
+                    "at": _discovery.get("at"),
+                    "error": _discovery.get("error"),
+                    "hosts": list(_discovery.get("hosts") or []),
+                    "monitored_devices": runtime_cfg.sanitize_monitored_devices(load_config().get("monitored_devices")),
+                }
+            for h in payload["hosts"]:
+                if h.get("ip") and not h.get("dedicated"):
+                    try:
+                        h.update(classify_device(h))
+                    except Exception:
+                        pass
+            return self._send(200, payload)
+        if path == "/api/users":
+            _, sess = self._require_auth(check_csrf=False)
+            if not sess:
+                return
+            return self._send(200, {"ok": True, "users": _list_users_public()})
+        if path == "/api/config/export":
+            _, sess = self._require_auth(check_csrf=False)
+            if not sess:
+                return
+            cfg = runtime_cfg.exportable_config(load_config())
+            body = json.dumps(cfg, ensure_ascii=False, indent=2).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Content-Disposition", 'attachment; filename="monitor-nas-config.json"')
+            self._sec_headers("no-store")
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if path == "/api/diagnostics/pdf":
             _, sess = self._require_auth(check_csrf=False)
             if not sess:
@@ -8340,7 +8458,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/agent/script":
             return self._agent_endpoint(True)
         if path == "/health":
-            return self._send(200, {"ok": True, "mode": "host", "version": MONITOR_VERSION})
+            return self._send(200, {"ok": True, "role": "central", "mode": "host", "version": MONITOR_VERSION})
         if path == "/api/i18n":
             try:
                 from i18n import SUPPORTED, DEFAULT_LANGUAGE, detect_from_accept, load_locale, normalize_lang
@@ -8363,7 +8481,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/plugins":
             try:
                 from plugins import get_manager
-                max_tabs = os.environ.get("MAX_PLUGIN_TABS", "4")
+                cfg = load_config()
+                max_tabs = runtime_cfg.clamp_max_plugin_tabs(cfg.get("max_plugin_tabs"))
                 return self._send(200, get_manager().list_public(max_tabs))
             except Exception as e:
                 return self._send(500, {"ok": False, "error": str(e)[:120]})
@@ -8756,6 +8875,114 @@ class Handler(BaseHTTPRequestHandler):
                 out["job_id"] = job
             return self._send(200, out)
 
+        if path == "/api/discover":
+            _, sess = self._require_auth(check_csrf=True)
+            if not sess:
+                return
+            with _lock:
+                if _state["scanning"] or _discovery.get("running"):
+                    return self._send(200, {"ok": True, "started": False, "message": "Já existe uma verificação em andamento."})
+                _discovery["running"] = True
+            def _run_discover():
+                try:
+                    scan_once("discover")
+                finally:
+                    with _lock:
+                        _discovery["running"] = False
+            _audit("discover_lan", sess["username"], ip)
+            threading.Thread(target=_run_discover, daemon=True).start()
+            return self._send(200, {"ok": True, "started": True})
+
+        if path == "/api/monitor-device":
+            _, sess = self._require_auth(check_csrf=True)
+            if not sess:
+                return
+            b = self._json_body()
+            target_ip = str((b or {}).get("ip") or "").strip()
+            try:
+                assert ipaddress.ip_address(target_ip).version == 4
+            except Exception:
+                return self._send(400, {"ok": False, "error": "IP inválido"})
+            with _lock:
+                cfg = load_config()
+                monitored = runtime_cfg.sanitize_monitored_devices(cfg.get("monitored_devices"))
+                if target_ip not in monitored:
+                    monitored.append(target_ip)
+                cfg["monitored_devices"] = monitored
+                save_config(cfg)
+                found = None
+                for h in (_discovery.get("hosts") or []):
+                    if h.get("ip") == target_ip:
+                        found = h
+                        break
+                if found:
+                    hosts = [h for h in (_state.get("hosts") or []) if h.get("ip") != target_ip]
+                    hosts.append(found)
+                    _state["hosts"] = hosts
+            _audit("monitor_device_add", sess["username"], ip, "ip=%s" % target_ip)
+            return self._send(200, {"ok": True, "monitored_devices": monitored})
+
+        if path == "/api/unmonitor-device":
+            _, sess = self._require_auth(check_csrf=True)
+            if not sess:
+                return
+            b = self._json_body()
+            target_ip = str((b or {}).get("ip") or "").strip()
+            try:
+                assert ipaddress.ip_address(target_ip).version == 4
+            except Exception:
+                return self._send(400, {"ok": False, "error": "IP inválido"})
+            with _lock:
+                cfg = load_config()
+                monitored = [x for x in runtime_cfg.sanitize_monitored_devices(cfg.get("monitored_devices")) if x != target_ip]
+                cfg["monitored_devices"] = monitored
+                save_config(cfg)
+            _audit("monitor_device_remove", sess["username"], ip, "ip=%s" % target_ip)
+            return self._send(200, {"ok": True, "monitored_devices": monitored})
+
+        if path == "/api/users":
+            _, sess = self._require_auth(check_csrf=True)
+            if not sess:
+                return
+            b = self._json_body() or {}
+            action = str(b.get("action") or "add").strip().lower()
+            if action == "add":
+                err = _add_user(b.get("username"), b.get("password"), b.get("role") or "admin")
+                if err:
+                    return self._send(400, {"ok": False, "error": err})
+                _audit("user_add", sess["username"], ip, "user=%s" % b.get("username"))
+                return self._send(200, {"ok": True, "users": _list_users_public()})
+            if action in ("remove", "delete"):
+                err = _remove_user(b.get("username"), sess.get("username"))
+                if err:
+                    return self._send(400, {"ok": False, "error": err})
+                _audit("user_remove", sess["username"], ip, "user=%s" % b.get("username"))
+                return self._send(200, {"ok": True, "users": _list_users_public()})
+            return self._send(400, {"ok": False, "error": "Ação inválida."})
+
+        if path == "/api/config/import":
+            _, sess = self._require_auth(check_csrf=True)
+            if not sess:
+                return
+            b = self._json_body()
+            if not isinstance(b, dict):
+                return self._send(400, {"ok": False, "error": "JSON inválido."})
+            incoming = b.get("config") if isinstance(b.get("config"), dict) else b
+            if not isinstance(incoming, dict):
+                return self._send(400, {"ok": False, "error": "Envie um objeto JSON de configuração."})
+            try:
+                applied = _import_config_payload(incoming)
+            except ValueError as e:
+                return self._send(400, {"ok": False, "error": str(e)})
+            _audit("config_import", sess["username"], ip)
+            try:
+                from plugins import get_manager, reset_manager
+                reset_manager()
+                get_manager().discover()
+            except Exception:
+                pass
+            return self._send(200, {"ok": True, "config": runtime_cfg.exportable_config(applied)})
+
         if path == "/api/scan":
             _, sess = self._require_auth(check_csrf=True)
             if not sess:
@@ -8921,11 +9148,28 @@ class Handler(BaseHTTPRequestHandler):
                             cfg["nas_color_map"] = parse_color_map(b.get("nas_color_map"))
                 except ValueError as e:
                     return self._send(400, {"ok": False, "error": str(e)})
+                if "scan_interval_min" in b:
+                    cfg["scan_interval_min"] = runtime_cfg.clamp_scan_interval_min(b.get("scan_interval_min"))
+                if "max_plugin_tabs" in b:
+                    cfg["max_plugin_tabs"] = runtime_cfg.clamp_max_plugin_tabs(b.get("max_plugin_tabs"))
+                if "plugins" in b:
+                    cfg["plugins"] = runtime_cfg.sanitize_plugins(b.get("plugins"), fallback_env=False)
+                if "monitored_devices" in b:
+                    cfg["monitored_devices"] = runtime_cfg.sanitize_monitored_devices(b.get("monitored_devices"))
                 save_config(cfg)
             _audit("config_update", sess["username"], ip)
+            try:
+                from plugins import get_manager, reset_manager
+                reset_manager()
+                get_manager().discover()
+            except Exception:
+                pass
             return self._send(200, {"ok": True, "subnets": cfg["subnets"], "extra_ports": cfg["extra_ports"],
                                     "ip_ranges": cfg["ip_ranges"], "truenas_keys": truenas_public(cfg),
-                                    "nas_colors": __import__("nas_colors").public_payload(cfg)})
+                                    "nas_colors": __import__("nas_colors").public_payload(cfg),
+                                    "scan_interval_min": cfg.get("scan_interval_min"),
+                                    "max_plugin_tabs": cfg.get("max_plugin_tabs"),
+                                    "plugins": cfg.get("plugins")})
         return self._send(404, {"ok": False, "error": "não encontrado"})
 
 
@@ -9551,6 +9795,145 @@ def _tg_warmup_worker():
         log("telegram resumo inicial:", type(e).__name__)
 
 
+def _save_auth(data):
+    os.makedirs(CONFIG_DIR, exist_ok=True)
+    tmp = AUTH_PATH + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, AUTH_PATH)
+    try:
+        os.chmod(AUTH_PATH, 0o600)
+    except OSError:
+        pass
+    with _auth_lock:
+        _auth_cache["mtime"] = None
+        _auth_cache["data"] = None
+
+
+def _hash_password(password):
+    salt = secrets.token_bytes(16)
+    rec = {
+        "algo": "scrypt",
+        "salt": salt.hex(),
+        "hash": hashlib.scrypt(password.encode("utf-8"), salt=salt, n=16384, r=8, p=1, dklen=32).hex(),
+        "n": 16384, "r": 8, "p": 1, "role": "admin",
+    }
+    return rec
+
+
+def _list_users_public():
+    auth = _load_auth() or {}
+    users = auth.get("users") if isinstance(auth.get("users"), dict) else {}
+    out = []
+    for name, rec in users.items():
+        if not isinstance(rec, dict):
+            continue
+        out.append({"username": rec.get("username") or name, "role": rec.get("role") or "admin"})
+    out.sort(key=lambda x: str(x.get("username") or "").lower())
+    return out
+
+
+def _add_user(username, password, role="admin"):
+    uname = runtime_cfg.valid_username(username)
+    if not uname:
+        return "Usuário inválido. Use 1–40 caracteres (letras, números, ponto, hífen ou underline)."
+    if not isinstance(password, str) or len(password) < 8:
+        return "A senha deve ter pelo menos 8 caracteres."
+    auth = _load_auth()
+    if not auth:
+        return "Autenticação não configurada."
+    users = dict(auth.get("users") or {})
+    key = uname.lower()
+    for existing in users:
+        if str(existing).strip().lower() == key:
+            return "Já existe um usuário com esse nome."
+    rec = _hash_password(password)
+    rec["role"] = "admin" if str(role or "admin").strip().lower() == "admin" else "user"
+    rec["username"] = uname
+    users[uname] = rec
+    auth["users"] = users
+    _save_auth(auth)
+    return None
+
+
+def _remove_user(username, current_username=None):
+    uname = str(username or "").strip()
+    if not uname:
+        return "Informe o usuário."
+    auth = _load_auth()
+    if not auth:
+        return "Autenticação não configurada."
+    users = dict(auth.get("users") or {})
+    match = None
+    for existing in list(users):
+        if str(existing).strip().lower() == uname.lower():
+            match = existing
+            break
+    if not match:
+        return "Usuário não encontrado."
+    if current_username and str(current_username).strip().lower() == str(match).strip().lower():
+        return "Você não pode remover o usuário da sessão atual."
+    if len(users) <= 1:
+        return "Não é possível remover o último usuário."
+    users.pop(match, None)
+    auth["users"] = users
+    _save_auth(auth)
+    return None
+
+
+def _import_config_payload(incoming):
+    if not isinstance(incoming, dict):
+        raise ValueError("JSON de configuração inválido.")
+    with _lock:
+        cfg = load_config()
+        if "subnets" in incoming:
+            cfg["subnets"] = incoming.get("subnets") or []
+        if "extra_ports" in incoming:
+            cfg["extra_ports"] = incoming.get("extra_ports") or []
+        if "host_aliases" in incoming and isinstance(incoming.get("host_aliases"), dict):
+            cfg["host_aliases"] = incoming.get("host_aliases")
+        if "port_labels" in incoming and isinstance(incoming.get("port_labels"), dict):
+            cfg["port_labels"] = incoming.get("port_labels")
+        if "ip_ranges" in incoming:
+            cfg["ip_ranges"] = parse_ip_ranges(incoming.get("ip_ranges"))
+        if "device_links" in incoming:
+            cfg["device_links"] = lan_devices.sanitize_device_links(incoming.get("device_links"))
+        if "nas_color_schemes" in incoming:
+            from nas_colors import parse_schemes_payload, schemes_are_default
+            raw = incoming.get("nas_color_schemes")
+            if raw in (None, []):
+                cfg["nas_color_schemes"] = None
+            else:
+                parsed = parse_schemes_payload(raw)
+                cfg["nas_color_schemes"] = None if schemes_are_default(parsed) else parsed
+        if "nas_color_map" in incoming:
+            from nas_colors import parse_color_map
+            cfg["nas_color_map"] = parse_color_map(incoming.get("nas_color_map"))
+        if "scan_interval_min" in incoming:
+            cfg["scan_interval_min"] = runtime_cfg.clamp_scan_interval_min(incoming.get("scan_interval_min"))
+        if "max_plugin_tabs" in incoming:
+            cfg["max_plugin_tabs"] = runtime_cfg.clamp_max_plugin_tabs(incoming.get("max_plugin_tabs"))
+        if "plugins" in incoming:
+            cfg["plugins"] = runtime_cfg.sanitize_plugins(incoming.get("plugins"), fallback_env=False)
+        if "monitored_devices" in incoming:
+            cfg["monitored_devices"] = runtime_cfg.sanitize_monitored_devices(incoming.get("monitored_devices"))
+        if isinstance(incoming.get("truenas_keys"), dict):
+            tk = dict(cfg.get("truenas_keys") or {})
+            for ip, rec in incoming["truenas_keys"].items():
+                if not isinstance(rec, dict):
+                    continue
+                if rec.get("key"):
+                    tk[str(ip)] = {
+                        "key": str(rec.get("key")),
+                        "scheme": rec.get("scheme") or "https",
+                        "port": rec.get("port") or 443,
+                    }
+            cfg["truenas_keys"] = tk
+        save_config(cfg)
+        return load_config()
+
+
 def _ensure_auth_file():
     """Cria auth.json no primeiro boot a partir de ADMIN_USER / ADMIN_PASSWORD (ou senha gerada)."""
     if os.path.exists(AUTH_PATH):
@@ -9619,7 +10002,7 @@ def main():
     threading.Thread(target=cpu_sampler_loop, daemon=True).start()
     srv = ThreadingHTTPServer((BIND, PORT), Handler)
     srv.daemon_threads = True
-    log("Monitor de Rede ouvindo em %s:%d (intervalo %ds, diag_fresh %ds)" % (BIND, PORT, SCAN_INTERVAL_SEC, DIAG_FRESH_SEC))
+    log("Monitor de Rede ouvindo em %s:%d (intervalo %ds, diag_fresh %ds)" % (BIND, PORT, current_scan_interval_sec(), DIAG_FRESH_SEC))
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

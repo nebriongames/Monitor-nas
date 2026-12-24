@@ -5,7 +5,9 @@ Os plugins ficam em `${DATA_DIR}/plugins/` (padrão `/data/plugins`). Cada plugi
 - um arquivo `meu_plugin.py`
 - uma pasta `meu_plugin/` com `plugin.py` ou `__init__.py`
 
-O plugin Storj oficial vem na imagem e é copiado para `DATA_DIR/plugins` no primeiro boot quando `ENABLE_STORJ_PLUGIN=true`.
+No primeiro boot o plugin Storj oficial é copiado para `DATA_DIR/plugins` e o par **Contas Storj** → `storj.py` é pré-registrado em `config.json`.
+
+Os plugins ativos são os pares **Título** + **Arquivo** cadastrados em **Configurações**. Opcionalmente o YAML pode trazer `PLUGINS="Contas Storj=storj.py,Outro=outro.py"`.
 
 ## Interface
 
@@ -43,10 +45,11 @@ Rotas HTTP do plugin exigem sessão autenticada. O frontend é carregado em `/pl
 
 ## Controles
 
+- Pares Título + Arquivo em Configurações (persistidos em `config.json`)
+- `PLUGINS=Contas Storj=storj.py` — lista inicial opcional no YAML
+- Guias visíveis: 1 a 10 (padrão 5), configurável no painel; o restante vai para o menu **Mais…**
 - `ENABLED_PLUGINS=storj,exemplo` — lista exclusiva
 - `DISABLED_PLUGINS=exemplo` — desliga IDs
-- `MAX_PLUGIN_TABS=4` — abas visíveis; o restante vai para o menu **Plugins**
-- `ENABLE_STORJ_PLUGIN=true|false`
 
 ## Storj (referência)
 
@@ -57,6 +60,6 @@ Rotas HTTP do plugin exigem sessão autenticada. O frontend é carregado em `/pl
 - Exemplo: `examples/storj.example.json` com chaves `nas`, `dono`, `sub`, `email`
 - URL do nó: campo opcional `url`, ou `STORJ_NODE_BASE` (padrão `https://{sub}.example.com`)
 - API: `GET /api/plugins/storj/nodes?refresh=1`
-- Cores: os 10 esquemas (`nas-style-0` … `nas-style-9`) são os mesmos dos cards do Monitor NAS. O plugin deve usar `window.MonitorNAS.nasColorIndex` / `NAS_COLOR_SCHEMES`
+- Cores: os 10 esquemas (`nas-style-0` … `nas-style-9`) são os mesmos dos cards do Monitor NAS, em ordem do arco-íris e com cinza/branco no último índice. O plugin deve usar `window.MonitorNAS.nasColorIndex` / `NAS_COLOR_SCHEMES`
 
 O JS do plugin usa `window.MonitorNAS` (`$`, `api`, `esc`, `toast`, `getAuth`) e registra `window.MonitorNASPlugins.<id>.show()`.

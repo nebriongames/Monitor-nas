@@ -9,7 +9,8 @@
     "login": "Entrar",
     "readonly": "Solo lectura",
     "plugins": "Plugins",
-    "language": "Idioma"
+    "language": "Idioma",
+    "more": "Más…"
   },
   "stats": {
     "hosts": "Dispositivos activos",
@@ -54,11 +55,11 @@
     "nodes": "Nodos"
   },
   "plugins": {
-    "overflow": "Plugins"
+    "overflow": "Más…"
   },
   "colors": {
     "title": "Colores de las tarjetas NAS",
-    "hint": "Los 10 esquemas predeterminados se pueden personalizar. El fondo y el acento valen para Servidores y Red y para los plugins.",
+    "hint": "Los 10 esquemas predeterminados siguen el arcoíris y terminan en gris con blanco. El fondo y el acento valen para Servidores y Red y para los plugins.",
     "restore": "Restaurar predeterminado",
     "bg": "Fondo",
     "accent": "Acento",
@@ -82,7 +83,7 @@
     "dedInactive": "Ningún servidor dedicado está activo ahora.",
     "firstScan": "Primera verificación en curso…",
     "otherSearch": "Ningún otro dispositivo coincide con la búsqueda.",
-    "noOthers": "No se encontró otro dispositivo activo.",
+    "noOthers": "Ningún aparato fue añadido al monitor. Use Configuración para identificar la red.",
     "serverTime": "Hora del servidor",
     "localRead": "lectura local TCP/UDP",
     "noPorts": "No se encontró ningún puerto abierto en los puertos verificados.",
@@ -125,6 +126,50 @@
     "name": "Nombre",
     "linkHint": "Elija el router o punto de acceso donde está conectado este aparato.",
     "linkSaved": "Vínculo guardado."
+  },
+  "settings": {
+    "scanInterval": "Intervalo de la verificación automática (minutos)",
+    "scanIntervalHint": "Predeterminado 1. Mínimo 1, máximo 1000.",
+    "maxTabs": "Pestañas de plugins visibles",
+    "maxTabsHint": "Predeterminado 5. Mínimo 1, máximo 10.",
+    "ranges": "Rangos de puertos por servidor (uno por línea: IP:puerto_inicial-puerto_final)",
+    "rangesHint": "Acepta IP:puerto_inicial-puerto_final para el servidor local y peers en la LAN. Los servidores externos siguen en modo push.",
+    "discoverTitle": "Aparatos de la red",
+    "discoverHint": "La pantalla principal muestra solo los aparatos que usted añada. Use el botón de abajo para identificar lo que está en la LAN.",
+    "discoverBtn": "Identificar aparatos en mi red",
+    "discovering": "Identificando aparatos en la red…",
+    "discoverEmpty": "Todavía no se identificó ningún aparato.",
+    "addMonitor": "Añadir al monitor",
+    "removeMonitor": "Quitar",
+    "pluginsTitle": "Plugins (Título + Archivo)",
+    "pluginsHint": "Los archivos se cargan desde /data/plugins/. Añada, edite o quite los pares.",
+    "pluginAdd": "Añadir plugin",
+    "usersTitle": "Usuarios del panel",
+    "userName": "usuario",
+    "userPass": "contraseña",
+    "userAdd": "Añadir usuario",
+    "backupTitle": "Copia de la configuración",
+    "export": "Exportar configuración (JSON)",
+    "import": "Importar configuración (JSON)",
+    "subnets": "Subredes extra (separadas por coma). Vacío = subred /24 de la IP local",
+    "extraPorts": "Puertos extra para verificar (separados por coma)",
+    "truenasKeys": "Métricas remotas y salud ZFS (API Key de TrueNAS opcional)",
+    "telegram": "Alertas automáticas en Telegram",
+    "remoteAgents": "Agentes remotos (NAS externos)",
+    "truenasHint": "Con una API Key de solo lectura, el monitor combina CPU/RAM y alertas ZFS. La clave queda solo en el servidor.",
+    "tgTest": "Probar Telegram",
+    "tgOn": "Activo",
+    "tgOff": "No configurado en el servidor.",
+    "remoteHint": "Los NAS fuera de la red local envían las métricas del agente infos a esta URL usando el token de abajo. El token es secreto.",
+    "pushUrl": "URL de envío",
+    "copy": "Copiar",
+    "show": "Mostrar",
+    "hide": "Ocultar",
+    "copyToken": "Copiar token",
+    "rotateToken": "Generar nuevo token",
+    "inUse": "En uso ahora",
+    "noDedicated": "Ningún servidor con rango dedicado.",
+    "noRemote": "Ningún NAS remoto ha enviado datos todavía."
   },
   "src": {
     "manual": "manual",

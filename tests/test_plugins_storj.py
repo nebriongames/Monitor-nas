@@ -55,8 +55,20 @@ def test_max_plugin_tabs_overflow(data_dir, monkeypatch):
             "PLUGIN={'id':'extra','title':'Extra','icon':'','version':'1','order':50}\n"
             "def register_routes(r):\n    pass\n"
         )
+    cfg_path = os.path.join(data_dir, "config", "config.json")
+    cfg = json.loads(open(cfg_path, encoding="utf-8").read())
+    cfg["plugins"] = [
+        {"title": "Contas Storj", "file": "storj.py"},
+        {"title": "Extra", "file": "extra.py"},
+    ]
+    with open(cfg_path, "w", encoding="utf-8") as f:
+        json.dump(cfg, f)
     mgr = plugins.PluginManager(data_dir=data_dir)
     mgr.discover()
     info = mgr.list_public(max_tabs=1)
     assert len(info["tabs"]) == 1
     assert len(info["overflow"]) >= 1
+    clamped = mgr.list_public(max_tabs=99)
+    assert clamped["max_tabs"] == 10
+    low = mgr.list_public(max_tabs=0)
+    assert low["max_tabs"] == 1

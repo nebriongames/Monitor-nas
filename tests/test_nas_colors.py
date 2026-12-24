@@ -11,8 +11,10 @@ def test_defaults_when_missing():
     assert payload["schemes"] == nas_colors.default_schemes()
     assert payload["customized"] is False
     assert len(payload["schemes"]) == 10
-    assert payload["schemes"][6]["accent"] == "#14b8a6"
-    assert payload["schemes"][9]["bg"] == "#26150e"
+    assert payload["schemes"][0]["accent"] == "#ef4444"
+    assert payload["schemes"][6]["accent"] == "#38bdf8"
+    assert payload["schemes"][9]["bg"] == "#1a1d24"
+    assert payload["schemes"][9]["accent"] == "#f3f4f6"
 
 
 def test_invalid_hex_falls_back_to_default():
@@ -85,6 +87,7 @@ def test_settings_ui_and_public_colors_route(data_dir):
             body = json.loads(r.read().decode())
         assert body["ok"] is True
         assert len(body["schemes"]) == 10
-        assert body["defaults"][0]["accent"] == "#38bdf8"
+        assert body["defaults"][0]["accent"] == "#ef4444"
+        assert body["defaults"][9]["accent"] == "#f3f4f6"
     finally:
         srv.shutdown()

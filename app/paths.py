@@ -40,7 +40,7 @@ LOCALES_DIR = os.path.join(APP_DIR, "locales")
 BUNDLED_PLUGINS_DIR = os.path.join(REPO_ROOT, "plugins")
 AGENTS_DIR = os.path.join(APP_DIR, "agents")
 
-MONITOR_VERSION = os.environ.get("MONITOR_VERSION", "1.1.0")
+MONITOR_VERSION = os.environ.get("MONITOR_VERSION", "1.2.0")
 
 
 def refresh_from_env() -> None:
@@ -99,18 +99,27 @@ def bootstrap(data_dir: Optional[str] = None) -> str:
         shutil.copy2(example, STORJ_PATH)
 
     bundled_storj = os.path.join(BUNDLED_PLUGINS_DIR, "storj.py")
-    enable = (os.environ.get("ENABLE_STORJ_PLUGIN", "true") or "true").strip().lower()
     dest_plugin = os.path.join(PLUGINS_DIR, "storj.py")
-    if enable in ("1", "true", "yes", "on") and os.path.isfile(bundled_storj) and not os.path.exists(dest_plugin):
+    src_dir = os.path.join(BUNDLED_PLUGINS_DIR, "storj")
+    dst_dir = os.path.join(PLUGINS_DIR, "storj")
+    if os.path.isfile(bundled_storj) and not os.path.exists(dest_plugin):
         shutil.copy2(bundled_storj, dest_plugin)
-        src_dir = os.path.join(BUNDLED_PLUGINS_DIR, "storj")
-        dst_dir = os.path.join(PLUGINS_DIR, "storj")
-        if os.path.isdir(src_dir) and not os.path.exists(dst_dir):
-            shutil.copytree(src_dir, dst_dir)
+    if os.path.isdir(src_dir):
+        os.makedirs(dst_dir, exist_ok=True)
+        for name in ("ui.html", "ui.css", "ui.js"):
+            src = os.path.join(src_dir, name)
+            dst = os.path.join(dst_dir, name)
+            if os.path.isfile(src):
+                shutil.copy2(src, dst)
 
     if not os.path.exists(CONFIG_PATH):
+        from runtime_cfg import (
+            DEFAULT_PLUGINS,
+            MAX_PLUGIN_TABS_DEFAULT,
+            SCAN_INTERVAL_MIN_DEFAULT,
+        )
         _write_json(CONFIG_PATH, {
-            "version": 2,
+            "version": 3,
             "subnets": [],
             "extra_ports": [],
             "host_aliases": {},
@@ -118,7 +127,27 @@ def bootstrap(data_dir: Optional[str] = None) -> str:
             "ip_ranges": {},
             "truenas_keys": {},
             "device_links": {},
+            "scan_interval_min": SCAN_INTERVAL_MIN_DEFAULT,
+            "max_plugin_tabs": MAX_PLUGIN_TABS_DEFAULT,
+            "plugins": [dict(x) for x in DEFAULT_PLUGINS],
+            "monitored_devices": [],
         }, mode=0o644)
+    else:
+        try:
+            with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+                cfg = json.load(f)
+        except Exception:
+            cfg = None
+        if isinstance(cfg, dict) and "plugins" not in cfg:
+            from runtime_cfg import DEFAULT_PLUGINS, sanitize_plugins
+            cfg["plugins"] = sanitize_plugins(None, fallback_env=True) or [dict(x) for x in DEFAULT_PLUGINS]
+            if "scan_interval_min" not in cfg:
+                cfg["scan_interval_min"] = 1
+            if "max_plugin_tabs" not in cfg:
+                cfg["max_plugin_tabs"] = 5
+            if "monitored_devices" not in cfg:
+                cfg["monitored_devices"] = []
+            _write_json(CONFIG_PATH, cfg, mode=0o644)
 
     return DATA_DIR
 

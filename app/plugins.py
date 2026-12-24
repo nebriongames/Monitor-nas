@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """Sistema de plugins do Monitor NAS.
 
-Descobre arquivos .py ou pastas em ${DATA_DIR}/plugins/ (e plugins embutidos).
+Carrega os pares Título + Arquivo registrados em config.json (ou PLUGINS no ambiente).
+Os arquivos vêm de ${DATA_DIR}/plugins/.
 Interface esperada em cada plugin:
 
     PLUGIN = {
@@ -20,13 +21,15 @@ Interface esperada em cada plugin:
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import sys
 import threading
 import traceback
 from typing import Any, Callable, Dict, List, Optional
 
-from paths import BUNDLED_PLUGINS_DIR, PLUGINS_DIR, DATA_DIR
+from paths import BUNDLED_PLUGINS_DIR, PLUGINS_DIR, DATA_DIR, CONFIG_PATH
+from runtime_cfg import clamp_max_plugin_tabs, sanitize_plugins
 
 
 def _split_csv(value: Optional[str]) -> List[str]:
@@ -88,6 +91,7 @@ class LoadedPlugin:
             "version": self.meta.get("version") or "0",
             "order": int(self.meta.get("order") or 100),
             "has_ui": bool(fe.get("html") or fe.get("js") or fe.get("css")),
+            "file": self.meta.get("file") or os.path.basename(self.source),
         }
 
 
@@ -105,45 +109,52 @@ class PluginManager:
             return False
         if enabled and pid not in enabled:
             return False
-        if pid == "storj":
-            flag = (os.environ.get("ENABLE_STORJ_PLUGIN", "true") or "true").strip().lower()
-            if flag in ("0", "false", "no", "off"):
-                return False
         return True
 
-    def _candidates(self) -> List[str]:
-        found = []
-        dirs = []
+    def _registered(self) -> List[dict]:
+        cfg_path = os.path.join(self.data_dir, "config", "config.json")
+        raw = None
+        try:
+            if os.path.isfile(cfg_path):
+                with open(cfg_path, "r", encoding="utf-8") as f:
+                    cfg = json.load(f)
+                if isinstance(cfg, dict) and "plugins" in cfg:
+                    raw = cfg.get("plugins")
+        except Exception:
+            raw = None
+        return sanitize_plugins(raw, fallback_env=True)
+
+    def _resolve_path(self, filename: str) -> Optional[str]:
         plugins_dir = os.path.join(self.data_dir, "plugins")
-        if os.path.isdir(plugins_dir):
-            dirs.append(plugins_dir)
-        if os.path.isdir(BUNDLED_PLUGINS_DIR) and BUNDLED_PLUGINS_DIR not in dirs:
-            dirs.append(BUNDLED_PLUGINS_DIR)
+        candidates = [
+            os.path.join(plugins_dir, filename),
+            os.path.join(BUNDLED_PLUGINS_DIR, filename),
+        ]
+        stem = filename[:-3] if filename.endswith(".py") else filename
+        candidates.extend([
+            os.path.join(plugins_dir, stem, "plugin.py"),
+            os.path.join(plugins_dir, stem, "__init__.py"),
+            os.path.join(BUNDLED_PLUGINS_DIR, stem, "plugin.py"),
+            os.path.join(BUNDLED_PLUGINS_DIR, stem, "__init__.py"),
+        ])
+        for path in candidates:
+            if os.path.isfile(path):
+                return path
+        return None
+
+    def _candidates(self) -> List[tuple]:
+        found = []
         seen = set()
-        for d in dirs:
-            try:
-                names = sorted(os.listdir(d))
-            except OSError:
+        for entry in self._registered():
+            path = self._resolve_path(entry["file"])
+            if not path:
+                self.log("plugin registrado não encontrado:", entry["file"])
                 continue
-            for name in names:
-                if name.startswith("_") or name.startswith("."):
-                    continue
-                path = os.path.join(d, name)
-                key = None
-                if os.path.isfile(path) and name.endswith(".py"):
-                    key = name[:-3].lower()
-                elif os.path.isdir(path) and (
-                    os.path.isfile(os.path.join(path, "plugin.py"))
-                    or os.path.isfile(os.path.join(path, "__init__.py"))
-                ):
-                    key = name.lower()
-                    path = os.path.join(path, "plugin.py") if os.path.isfile(os.path.join(path, "plugin.py")) else os.path.join(path, "__init__.py")
-                else:
-                    continue
-                if key in seen:
-                    continue
-                seen.add(key)
-                found.append(path)
+            key = entry["file"].lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            found.append((path, entry))
         return found
 
     def _load_module(self, path: str):
@@ -160,13 +171,17 @@ class PluginManager:
 
     def discover(self) -> List[LoadedPlugin]:
         loaded = []
-        for path in self._candidates():
+        for path, entry in self._candidates():
             try:
                 mod = self._load_module(path)
                 meta = getattr(mod, "PLUGIN", None)
                 if not isinstance(meta, dict) or not meta.get("id"):
                     self.log("plugin ignorado (PLUGIN.id ausente):", path)
                     continue
+                meta = dict(meta)
+                if entry.get("title"):
+                    meta["title"] = entry["title"]
+                meta["file"] = entry.get("file") or os.path.basename(path)
                 pid = str(meta["id"]).strip().lower()
                 if not self._enabled(pid):
                     continue
@@ -196,12 +211,23 @@ class PluginManager:
         except Exception as e:
             self.log("plugin background", plugin.id, type(e).__name__)
 
-    def list_public(self, max_tabs: Optional[int] = None) -> dict:
+    def _max_tabs_from_config(self) -> int:
+        cfg_path = os.path.join(self.data_dir, "config", "config.json")
         try:
-            limit = int(max_tabs if max_tabs is not None else os.environ.get("MAX_PLUGIN_TABS", "4"))
+            if os.path.isfile(cfg_path):
+                with open(cfg_path, "r", encoding="utf-8") as f:
+                    cfg = json.load(f)
+                if isinstance(cfg, dict) and cfg.get("max_plugin_tabs") is not None:
+                    return clamp_max_plugin_tabs(cfg.get("max_plugin_tabs"))
         except Exception:
-            limit = 4
-        limit = max(0, limit)
+            pass
+        env = os.environ.get("MAX_PLUGIN_TABS")
+        if env not in (None, ""):
+            return clamp_max_plugin_tabs(env)
+        return clamp_max_plugin_tabs(None)
+
+    def list_public(self, max_tabs: Optional[int] = None) -> dict:
+        limit = clamp_max_plugin_tabs(max_tabs if max_tabs is not None else self._max_tabs_from_config())
         with self._lock:
             items = [p.public() for p in sorted(self.plugins.values(), key=lambda x: (int(x.meta.get("order") or 100), x.id))]
         return {

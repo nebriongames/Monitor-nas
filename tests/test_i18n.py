@@ -32,3 +32,6 @@ def test_normalize_and_translate():
     assert translate("pt-BR", "device.privateMac") == "MAC privado"
     assert translate("en", "device.connectedTo") == "Connected to"
     assert translate("es", "device.latency") == "Latencia"
+    assert translate("pt-BR", "settings.discoverBtn") == "Identificar aparelhos na minha rede"
+    assert translate("en", "settings.export") == "Export configuration (JSON)"
+    assert translate("es", "settings.addMonitor") == "Añadir al monitor"

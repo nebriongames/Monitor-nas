@@ -17,10 +17,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import metrics
 from truenas_client import TrueNASClient
 
+from runtime_cfg import derive_node_id, derive_node_name, resolve_role
+
 PORT = int(os.environ.get("PORT") or os.environ.get("PEER_PORT") or "9384")
-AGENT_VERSION = os.environ.get("AGENT_VERSION", "1.1.0")
-NODE_ID = (os.environ.get("NODE_ID") or os.environ.get("NAS_ID") or "nas-peer").strip()
-NODE_NAME = (os.environ.get("NODE_NAME") or os.environ.get("NAS_NAME") or NODE_ID).strip()
+AGENT_VERSION = os.environ.get("AGENT_VERSION", "1.2.0")
+NODE_ID = derive_node_id()
+NODE_NAME = derive_node_name(node_id=NODE_ID)
 SITE_LABEL = (os.environ.get("SITE_LABEL") or "LAN").strip()
 PUSH_URL = (os.environ.get("PUSH_URL") or os.environ.get("MONITOR_URL") or "").strip()
 AGENT_TOKEN = (os.environ.get("AGENT_TOKEN") or "").strip()
@@ -279,7 +281,9 @@ class Handler(BaseHTTPRequestHandler):
                 s = dict(_snap)
             return self._send(200 if s else 503, s or {"ok": False, "error": "coletando"})
         if p in ("/", "/health"):
-            return self._send(200, {"ok": True, "agent": "infos", "mode": os.environ.get("MODE", "peer"),
+            role = resolve_role()
+            return self._send(200, {"ok": True, "agent": "infos", "role": role,
+                                    "mode": os.environ.get("MODE") or role,
                                     "version": AGENT_VERSION})
         return self._send(404, {"ok": False, "error": "não encontrado"})
 

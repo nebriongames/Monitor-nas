@@ -18,7 +18,7 @@ def data_dir(tmp_path, monkeypatch):
     d = tmp_path / "data"
     d.mkdir()
     monkeypatch.setenv("DATA_DIR", str(d))
-    monkeypatch.setenv("ENABLE_STORJ_PLUGIN", "true")
+    monkeypatch.setenv("ROLE", "central")
     import paths
     paths.bootstrap(str(d))
     return str(d)
