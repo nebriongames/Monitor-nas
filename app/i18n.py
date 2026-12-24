@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
-"""Internacionalização do Monitor NAS (pt-BR, en, es)."""
+"""Monitor NAS internationalization (en, pt-BR, es)."""
 from __future__ import annotations
 
 import json
 import os
 from typing import Dict, Iterable, List, Optional
 
-SUPPORTED = ("pt-BR", "en", "es")
-DEFAULT_LANGUAGE = (os.environ.get("DEFAULT_LANGUAGE") or "pt-BR").strip() or "pt-BR"
+SUPPORTED = ("en", "pt-BR", "es")
+DEFAULT_LANGUAGE = (os.environ.get("DEFAULT_LANGUAGE") or "en").strip() or "en"
 
 _CACHE: Dict[str, dict] = {}
 
@@ -16,10 +16,16 @@ def locales_dir() -> str:
     return os.path.join(os.path.dirname(os.path.abspath(__file__)), "locales")
 
 
+def default_language() -> str:
+    raw = (os.environ.get("DEFAULT_LANGUAGE") or DEFAULT_LANGUAGE or "en").strip() or "en"
+    return raw if raw in SUPPORTED else "en"
+
+
 def normalize_lang(value: Optional[str]) -> str:
+    fallback = default_language()
     raw = (value or "").strip().replace("_", "-")
     if not raw:
-        return DEFAULT_LANGUAGE if DEFAULT_LANGUAGE in SUPPORTED else "pt-BR"
+        return fallback
     low = raw.lower()
     if low in ("pt", "pt-br", "pt-pt"):
         return "pt-BR"
@@ -30,12 +36,12 @@ def normalize_lang(value: Optional[str]) -> str:
     for code in SUPPORTED:
         if low == code.lower():
             return code
-    return DEFAULT_LANGUAGE if DEFAULT_LANGUAGE in SUPPORTED else "pt-BR"
+    return fallback
 
 
 def detect_from_accept(header: Optional[str]) -> str:
     if not header:
-        return normalize_lang(DEFAULT_LANGUAGE)
+        return default_language()
     parts = []
     for item in header.split(","):
         item = item.strip()
@@ -60,7 +66,7 @@ def detect_from_accept(header: Optional[str]) -> str:
             return "es"
         if lang.lower().startswith("en"):
             return "en"
-    return normalize_lang(DEFAULT_LANGUAGE)
+    return default_language()
 
 
 def load_locale(lang: str) -> dict:
@@ -71,7 +77,7 @@ def load_locale(lang: str) -> dict:
     with open(path, "r", encoding="utf-8") as f:
         data = json.load(f)
     if not isinstance(data, dict):
-        raise ValueError("locale inválido: %s" % code)
+        raise ValueError("invalid locale: %s" % code)
     _CACHE[code] = data
     return data
 

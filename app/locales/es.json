@@ -49,11 +49,6 @@
     "ok": "OK",
     "alert": "Alerta"
   },
-  "storj": {
-    "title": "Cuentas Storj",
-    "refresh": "Actualizar",
-    "nodes": "Nodos"
-  },
   "plugins": {
     "overflow": "Más…"
   },
@@ -92,7 +87,8 @@
     "ports": "puertos",
     "portTitle": "Puerto",
     "discovering": "Descubriendo IPs",
-    "active": "activos"
+    "active": "activos",
+    "range": "Rango"
   },
   "device": {
     "router": "Router",
@@ -129,7 +125,7 @@
   },
   "settings": {
     "scanInterval": "Intervalo de la verificación automática (minutos)",
-    "scanIntervalHint": "Predeterminado 1. Mínimo 1, máximo 1000.",
+    "scanIntervalHint": "Predeterminado 1. Mínimo 1, máximo 120.",
     "maxTabs": "Pestañas de plugins visibles",
     "maxTabsHint": "Predeterminado 5. Mínimo 1, máximo 10.",
     "ranges": "Rangos de puertos por servidor (uno por línea: IP:puerto_inicial-puerto_final)",
@@ -142,7 +138,7 @@
     "addMonitor": "Añadir al monitor",
     "removeMonitor": "Quitar",
     "pluginsTitle": "Plugins (Título + Archivo)",
-    "pluginsHint": "Los archivos se cargan desde /data/plugins/. Añada, edite o quite los pares.",
+    "pluginsHint": "Los archivos se cargan desde /data/plugins/. Extensiones aceptadas: .py y .html. Máximo 5 plugins.",
     "pluginAdd": "Añadir plugin",
     "usersTitle": "Usuarios del panel",
     "userName": "usuario",
@@ -169,7 +165,27 @@
     "rotateToken": "Generar nuevo token",
     "inUse": "En uso ahora",
     "noDedicated": "Ningún servidor con rango dedicado.",
-    "noRemote": "Ningún NAS remoto ha enviado datos todavía."
+    "noRemote": "Ningún NAS remoto ha enviado datos todavía.",
+    "serversPerRow": "Servidores por fila",
+    "serversPerRowHint": "Predeterminado 3. Elija 1, 2 o 3 tarjetas por fila.",
+    "serversTitle": "Servidores",
+    "serversHint": "Añada servidores uno a uno. Puertos / Rangos acepta valores mixtos, por ejemplo 9700-9799, 11500, 10450, 21000-21010.",
+    "serverName": "Nombre",
+    "serverIp": "IP",
+    "serverPorts": "Puertos / Rangos",
+    "serverAdd": "Añadir servidor",
+    "serverEdit": "Editar",
+    "pluginLimit": "Ya tiene 5 plugins. Quite uno antes de añadir otro.",
+    "pluginFileHint": "Archivos aceptados: .py o .html",
+    "localTruenas": "API Key de TrueNAS local (opcional)",
+    "localTruenasHint": "Se conecta a https://127.0.0.1 para salud ZFS, lista de apps TrueNAS y reinicio/upgrade local.",
+    "meshTitle": "Enviar los datos de este servidor a…",
+    "meshHint": "Añada la URL o IP de destino y la Agent Key copiada de ese servidor. Funciona en la LAN y por HTTPS / Cloudflare Tunnel.",
+    "meshDest": "URL/IP de destino",
+    "meshKey": "Agent Key",
+    "meshAdd": "Añadir destino",
+    "incomingKey": "Incoming Agent Key",
+    "incomingHint": "Copie esta clave en otro Monitor NAS para que envíe datos aquí."
   },
   "src": {
     "manual": "manual",
@@ -177,5 +193,37 @@
     "banner": "banner",
     "default": "predeterminado",
     "server": "servidor"
+  },
+  "pdf": {
+    "title": "Informe de diagnóstico — Servidores NAS",
+    "subtitle": "Monitor NAS · Visión general de la infraestructura",
+    "issued": "Emitido el",
+    "by": "Por",
+    "lastScan": "Último escaneo",
+    "kpiOnline": "SERVIDORES EN LÍNEA",
+    "kpiPorts": "PUERTOS ABIERTOS",
+    "kpiPortsSub": "en los NAS monitorizados",
+    "kpiAlerts": "ALERTAS DEL SISTEMA",
+    "kpiAlertsOn": "activos ahora",
+    "kpiAlertsOff": "sin alertas",
+    "kpiDisks": "SALUD DE DISCOS",
+    "kpiDisksSub": "%d sanos / %d total",
+    "kpiDisksNone": "sin lectura",
+    "remote": "Remoto",
+    "host": "Host",
+    "range": "Rango",
+    "remotePush": "NAS remoto (push)",
+    "lastPush": "Último envío",
+    "localRead": "Lectura local",
+    "latency": "Latencia",
+    "dedicated": "Servidor dedicado",
+    "temp": "TEMPERATURA",
+    "link": "ENLACE DE RED",
+    "traffic": "TRÁFICO (DOWN / UP)",
+    "load": "CARGA (LOAD)",
+    "openPorts": "PUERTOS ABIERTOS",
+    "remoteStale": "El agente remoto no envía desde hace más de 60 s (los datos siguientes son del último envío).",
+    "noReply": "El servidor no respondió en la última verificación.",
+    "appPorts": "Puertos de apps/contenedores"
   }
 }

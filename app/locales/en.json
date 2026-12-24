@@ -49,11 +49,6 @@
     "ok": "OK",
     "alert": "Alert"
   },
-  "storj": {
-    "title": "Storj accounts",
-    "refresh": "Refresh",
-    "nodes": "Nodes"
-  },
   "plugins": {
     "overflow": "More…"
   },
@@ -92,7 +87,8 @@
     "ports": "ports",
     "portTitle": "Port",
     "discovering": "Discovering IPs",
-    "active": "active"
+    "active": "active",
+    "range": "Range"
   },
   "device": {
     "router": "Router",
@@ -129,7 +125,7 @@
   },
   "settings": {
     "scanInterval": "Automatic check interval (minutes)",
-    "scanIntervalHint": "Default 1. Minimum 1, maximum 1000.",
+    "scanIntervalHint": "Default 1. Minimum 1, maximum 120.",
     "maxTabs": "Visible plugin tabs",
     "maxTabsHint": "Default 5. Minimum 1, maximum 10.",
     "ranges": "Port ranges per server (one per line: IP:start_port-end_port)",
@@ -142,7 +138,7 @@
     "addMonitor": "Add to monitor",
     "removeMonitor": "Remove",
     "pluginsTitle": "Plugins (Title + File)",
-    "pluginsHint": "Files are loaded from /data/plugins/. Add, edit or remove the pairs.",
+    "pluginsHint": "Files are loaded from /data/plugins/. Accepted extensions: .py and .html. Maximum 5 plugins.",
     "pluginAdd": "Add plugin",
     "usersTitle": "Panel users",
     "userName": "username",
@@ -169,7 +165,27 @@
     "rotateToken": "Generate new token",
     "inUse": "In use now",
     "noDedicated": "No server with a dedicated range.",
-    "noRemote": "No remote NAS has sent data yet."
+    "noRemote": "No remote NAS has sent data yet.",
+    "serversPerRow": "Servers per row",
+    "serversPerRowHint": "Default 3. Choose 1, 2 or 3 cards per row.",
+    "serversTitle": "Servers",
+    "serversHint": "Add servers one by one. Ports / Ranges accepts mixed values, for example 9700-9799, 11500, 10450, 21000-21010.",
+    "serverName": "Name",
+    "serverIp": "IP",
+    "serverPorts": "Ports / Ranges",
+    "serverAdd": "Add server",
+    "serverEdit": "Edit",
+    "pluginLimit": "You already have 5 plugins. Remove one before adding another.",
+    "pluginFileHint": "Accepted files: .py or .html",
+    "localTruenas": "Local TrueNAS API Key (optional)",
+    "localTruenasHint": "Connects to https://127.0.0.1 for ZFS health, the TrueNAS app list, and local reboot/upgrade.",
+    "meshTitle": "Send this server's data to…",
+    "meshHint": "Add a destination URL or IP and the Agent Key copied from that server. Works on the LAN and over HTTPS / Cloudflare Tunnel.",
+    "meshDest": "Destination URL/IP",
+    "meshKey": "Agent Key",
+    "meshAdd": "Add destination",
+    "incomingKey": "Incoming Agent Key",
+    "incomingHint": "Copy this key into another Monitor NAS so it can send data here."
   },
   "src": {
     "manual": "manual",
@@ -177,5 +193,37 @@
     "banner": "banner",
     "default": "default",
     "server": "server"
+  },
+  "pdf": {
+    "title": "Diagnostics Report — NAS Servers",
+    "subtitle": "Monitor NAS · Infrastructure overview",
+    "issued": "Issued at",
+    "by": "By",
+    "lastScan": "Last scan",
+    "kpiOnline": "SERVERS ONLINE",
+    "kpiPorts": "OPEN PORTS",
+    "kpiPortsSub": "on monitored NAS",
+    "kpiAlerts": "SYSTEM ALERTS",
+    "kpiAlertsOn": "active now",
+    "kpiAlertsOff": "no alerts",
+    "kpiDisks": "DISK HEALTH",
+    "kpiDisksSub": "%d healthy / %d total",
+    "kpiDisksNone": "no reading",
+    "remote": "Remote",
+    "host": "Host",
+    "range": "Range",
+    "remotePush": "Remote NAS (push)",
+    "lastPush": "Last push",
+    "localRead": "Local read",
+    "latency": "Latency",
+    "dedicated": "Dedicated server",
+    "temp": "TEMPERATURE",
+    "link": "NETWORK LINK",
+    "traffic": "TRAFFIC (DOWN / UP)",
+    "load": "LOAD",
+    "openPorts": "OPEN PORTS",
+    "remoteStale": "Remote agent silent for more than 60 s (data below is from the last push).",
+    "noReply": "Server did not respond on the last check.",
+    "appPorts": "App/container ports"
   }
 }

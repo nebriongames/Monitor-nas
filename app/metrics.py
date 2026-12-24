@@ -14,7 +14,7 @@ import time
 PROC = os.environ.get("PROC_ROOT", "/proc")
 SYS = os.environ.get("SYS_ROOT", "/sys")
 BYID = os.environ.get("BYID_DIR", "/dev/disk/by-id")
-AGENT_VERSION = os.environ.get("AGENT_VERSION", "1.2.0")
+AGENT_VERSION = os.environ.get("AGENT_VERSION", "1.3.0")
 NET_SKIP = ("lo", "docker", "veth", "br-", "virbr", "tailscale", "wg", "tun", "tap", "kube", "cni", "flannel", "dummy")
 CPU_SENSORS = ("coretemp", "k10temp", "zenpower", "cpu_thermal", "cpu-thermal", "soc_thermal")
 CPU_LABELS = ("package id", "tctl", "tdie", "cpu")
