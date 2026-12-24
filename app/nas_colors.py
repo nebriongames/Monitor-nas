@@ -7,17 +7,18 @@ from typing import Any, Dict, List, Optional
 
 HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
+# Ordem do arco-íris + Cinza com branco (índices 0–9).
 DEFAULT_NAS_COLOR_SCHEMES: List[Dict[str, str]] = [
-    {"bg": "#111a2e", "accent": "#38bdf8"},  # 0 azul
-    {"bg": "#17112e", "accent": "#a855f7"},  # 1 roxo
-    {"bg": "#0d1f1a", "accent": "#4ade80"},  # 2 verde
-    {"bg": "#241a11", "accent": "#f59e0b"},  # 3 âmbar
-    {"bg": "#241111", "accent": "#ef4444"},  # 4 vermelho
-    {"bg": "#24111f", "accent": "#ec4899"},  # 5 rosa/magenta
-    {"bg": "#0d2022", "accent": "#14b8a6"},  # 6 turquesa/teal
+    {"bg": "#241111", "accent": "#ef4444"},  # 0 vermelho
+    {"bg": "#26150e", "accent": "#fb923c"},  # 1 laranja
+    {"bg": "#241a11", "accent": "#f59e0b"},  # 2 amarelo/âmbar
+    {"bg": "#18210f", "accent": "#a3e635"},  # 3 lima
+    {"bg": "#0d1f1a", "accent": "#4ade80"},  # 4 verde
+    {"bg": "#0d2022", "accent": "#14b8a6"},  # 5 turquesa
+    {"bg": "#111a2e", "accent": "#38bdf8"},  # 6 azul
     {"bg": "#12142b", "accent": "#6366f1"},  # 7 índigo
-    {"bg": "#18210f", "accent": "#a3e635"},  # 8 lima
-    {"bg": "#26150e", "accent": "#fb923c"},  # 9 laranja
+    {"bg": "#17112e", "accent": "#a855f7"},  # 8 roxo
+    {"bg": "#1a1d24", "accent": "#f3f4f6"},  # 9 cinza com branco
 ]
 
 SCHEME_COUNT = len(DEFAULT_NAS_COLOR_SCHEMES)
