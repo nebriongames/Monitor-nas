@@ -20,7 +20,7 @@ from truenas_client import TrueNASClient
 from runtime_cfg import derive_node_id, derive_node_name, resolve_role
 
 PORT = int(os.environ.get("PORT") or os.environ.get("PEER_PORT") or "9384")
-AGENT_VERSION = os.environ.get("AGENT_VERSION", "1.4.1")
+AGENT_VERSION = os.environ.get("AGENT_VERSION", "1.4.2")
 NODE_ID = derive_node_id()
 NODE_NAME = derive_node_name(node_id=NODE_ID)
 SITE_LABEL = (os.environ.get("SITE_LABEL") or "LAN").strip()

@@ -118,7 +118,7 @@
     "showSystemPorts": "+ {n} system ports",
     "hideSystemPorts": "− hide {n} system ports",
     "portsFooter": "Ports",
-    "remoteSection": "Remote NAS",
+    "remoteSection": "Monitored Servers",
     "loadError": "Could not load the monitor",
     "scanDone": "Scan finished. PDF diagnostics unlocked for 15 min.",
     "freePorts": "Free ports in range",
@@ -135,7 +135,13 @@
     "sysVersion": "Monitor NAS system version: {version}",
     "loadingData": "Loading monitor data…",
     "connecting": "Connecting to the Monitor NAS server…",
-    "pdfTitle": "Generate a PDF diagnostic report for every NAS"
+    "pdfTitle": "Generate a PDF diagnostic report for every NAS",
+    "originLocal": "LOCAL: added manually by IP.",
+    "originApi": "API: pushed or configured from another server via Mesh API.",
+    "originApiShort": "API",
+    "portInUse": "In use",
+    "copyPort": "Copy {port}",
+    "scanStarting": "Starting scan…"
   },
   "device": {
     "router": "Router",
@@ -310,5 +316,23 @@
     "remoteStale": "Remote agent silent for more than 60 s (data below is from the last push).",
     "noReply": "Server did not respond on the last check.",
     "appPorts": "App/container ports"
+  },
+  "cmd": {
+    "command": "Command",
+    "reboot": "Reboot",
+    "upgrade": "Upgrade",
+    "rescan": "Refresh",
+    "upgradeAll": "Upgrade all",
+    "upgradeSelected": "Upgrade selected",
+    "queued": "Command queued; waiting for the remote agent…",
+    "dispatched": "Command delivered to the remote agent; executing…",
+    "running": "Command running on the remote agent…",
+    "expired": "Command timed out without response from the remote agent.",
+    "runningStale": "The remote command stopped reporting progress.",
+    "done": "Command completed successfully.",
+    "error": "The remote command failed.",
+    "rescanDone": "Updated snapshot sent to Monitor NAS.",
+    "batchRunning": "Updating {index}/{total}: {app}…",
+    "status": "Command status updated."
   }
 }

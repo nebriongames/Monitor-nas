@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Constants and config normalization for Monitor NAS 1.4.1."""
+"""Constants and config normalization for Monitor NAS 1.4.2."""
 from __future__ import annotations
 
 import ipaddress
@@ -470,6 +470,13 @@ def mesh_unregister_url(url: str, default_port: Optional[int] = None) -> str:
     if push.endswith("/api/remote/push"):
         return push[: -len("/api/remote/push")] + "/api/remote/unregister"
     return push.rstrip("/") + "/api/remote/unregister"
+
+
+def mesh_api_url(url: str, path: str, default_port: Optional[int] = None) -> str:
+    push = normalize_mesh_target(url, default_port=default_port)
+    base = push[: -len("/api/remote/push")] if push.endswith("/api/remote/push") else push.rstrip("/")
+    suffix = path if str(path).startswith("/") else ("/" + str(path))
+    return base + suffix
 
 
 def sanitize_push_destinations(raw: Any) -> List[Dict[str, str]]:

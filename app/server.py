@@ -43,7 +43,7 @@ DATA_DIR = os.path.abspath(os.environ.get("DATA_DIR", "/data"))
 CONFIG_DIR = os.path.join(DATA_DIR, "config")
 HISTORY_DIR = os.path.join(DATA_DIR, "history")
 # BSL-43: versão do sistema Monitor NAS (exibida no cabeçalho e no card do host)
-MONITOR_VERSION = os.environ.get("MONITOR_VERSION", "1.4.1")
+MONITOR_VERSION = os.environ.get("MONITOR_VERSION", "1.4.2")
 CONFIG_PATH = os.path.join(CONFIG_DIR, "config.json")
 LAST_SCAN_PATH = os.path.join(HISTORY_DIR, "last_scan.json")
 INDEX_PATH = os.path.join(APP_DIR, "index.html")
@@ -70,7 +70,17 @@ COOKIE_NAME = "mr_session"
 DOCKER_SOCK = os.environ.get("DOCKER_SOCK", "/var/run/docker.sock")
 PROC_NET = os.environ.get("PROC_NET", "/proc/net")
 
-PORT = int(os.environ.get("PORT", "9184"))
+def _listen_port(default=9184):
+    try:
+        n = int(str(os.environ.get("PORT") or default).strip() or default)
+        if 1 <= n <= 65535:
+            return n
+    except (TypeError, ValueError):
+        pass
+    return int(default)
+
+
+PORT = _listen_port(9184)
 BIND = os.environ.get("BIND", "0.0.0.0")
 SCAN_INTERVAL_SEC = int(os.environ.get("SCAN_INTERVAL_SEC", "60"))
 def _detect_local_ip():
@@ -522,17 +532,37 @@ def _hex_ip4(h):
     return socket.inet_ntoa(struct.pack("<I", int(h, 16)))
 
 
+def _proc_roots():
+    roots = []
+    for cand in (os.environ.get("PROC_ROOT"), "/host/proc", "/proc"):
+        if cand and cand not in roots and os.path.isdir(cand):
+            roots.append(cand)
+    return roots or ["/proc"]
+
+
 def local_listening():
     """Lê /proc/net do NAS-1. Retorna ({'tcp': set, 'udp': set}, info)."""
     res = {"tcp": set(), "udp": set()}
     info = {"available": False, "tcp": 0, "udp": 0}
+    net_dirs = []
+    if PROC_NET:
+        net_dirs.append(PROC_NET)
+    for root in _proc_roots():
+        cand = os.path.join(root, "net")
+        if cand not in net_dirs:
+            net_dirs.append(cand)
     for proto in ("tcp", "udp"):
         for suffix in ("", "6"):
-            path = os.path.join(PROC_NET, proto + suffix)
-            try:
-                with open(path, "r") as f:
-                    lines = f.read().splitlines()[1:]
-            except Exception:
+            lines = None
+            for net_dir in net_dirs:
+                path = os.path.join(net_dir, proto + suffix)
+                try:
+                    with open(path, "r") as f:
+                        lines = f.read().splitlines()[1:]
+                    break
+                except Exception:
+                    continue
+            if lines is None:
                 continue
             info["available"] = True
             for ln in lines:
@@ -555,6 +585,97 @@ def local_listening():
                     res[proto].add(port)
     info["tcp"], info["udp"] = len(res["tcp"]), len(res["udp"])
     return res, info
+
+
+_port_owners_cache = {"at": 0.0, "map": {}}
+
+
+def local_port_owners():
+    """Mapeia porta local -> nome do processo (comm) a partir de /proc."""
+    now = time.time()
+    if _port_owners_cache["map"] and (now - float(_port_owners_cache["at"] or 0)) < 8.0:
+        return dict(_port_owners_cache["map"])
+    inode_port = {}
+    net_dirs = []
+    if PROC_NET:
+        net_dirs.append(PROC_NET)
+    for root in _proc_roots():
+        cand = os.path.join(root, "net")
+        if cand not in net_dirs:
+            net_dirs.append(cand)
+    for proto in ("tcp", "udp"):
+        for suffix in ("", "6"):
+            lines = None
+            for net_dir in net_dirs:
+                path = os.path.join(net_dir, proto + suffix)
+                try:
+                    with open(path, "r") as f:
+                        lines = f.read().splitlines()[1:]
+                    break
+                except Exception:
+                    continue
+            if not lines:
+                continue
+            for ln in lines:
+                parts = ln.split()
+                if len(parts) < 10:
+                    continue
+                local, st, inode = parts[1], parts[3], parts[9]
+                if proto == "tcp" and st != "0A":
+                    continue
+                if proto == "udp":
+                    rem = parts[2]
+                    if st != "07" or not rem.endswith(":0000"):
+                        continue
+                try:
+                    port = int(local.split(":")[1], 16)
+                    inode_n = int(inode)
+                except Exception:
+                    continue
+                if port and inode_n:
+                    inode_port[inode_n] = port
+    owners = {}
+    if not inode_port:
+        return owners
+    for root in _proc_roots():
+        try:
+            pids = [d for d in os.listdir(root) if d.isdigit()]
+        except Exception:
+            continue
+        for pid in pids:
+            fd_dir = os.path.join(root, pid, "fd")
+            try:
+                fds = os.listdir(fd_dir)
+            except Exception:
+                continue
+            comm = ""
+            for fd in fds:
+                try:
+                    target = os.readlink(os.path.join(fd_dir, fd))
+                except Exception:
+                    continue
+                if not (target.startswith("socket:[") and target.endswith("]")):
+                    continue
+                try:
+                    inode_n = int(target[8:-1])
+                except Exception:
+                    continue
+                port = inode_port.get(inode_n)
+                if not port or port in owners:
+                    continue
+                if not comm:
+                    try:
+                        with open(os.path.join(root, pid, "comm"), "r") as f:
+                            comm = (f.read() or "").strip()
+                    except Exception:
+                        comm = ""
+                if comm:
+                    owners[port] = comm[:80]
+        if owners:
+            break
+    _port_owners_cache["at"] = time.time()
+    _port_owners_cache["map"] = dict(owners)
+    return owners
 
 
 # ---------------------------------------------------------------- discovery helpers
@@ -2203,6 +2324,10 @@ def scan_once(trigger="auto"):
             ranges.setdefault(ip, [])
         dmap, dinfo = docker_ports()
         lsock, linfo = local_listening()
+        try:
+            lowners = local_port_owners()
+        except Exception:
+            lowners = {}
 
         monitored = runtime_cfg.sanitize_monitored_devices(cfg.get("monitored_devices"))
         discover_all = trigger == "discover"
@@ -2489,14 +2614,16 @@ def scan_once(trigger="auto"):
                 is_udp = p in udp_map.get(ip, set())
                 info = ident.get((ip, p), {}) if is_tcp else {}
                 d = None
+                proc_name = None
                 if ip == LOCAL_IP:
                     d = dmap.get((p, "tcp")) if is_tcp else None
                     d = d or (dmap.get((p, "udp")) if is_udp else None)
+                    proc_name = (lowners or {}).get(p)
                 scheme = info.get("scheme") or ("https" if p in TLS_PORTS else "http")
                 is_web = bool(info.get("status")) or p in (80, 443, 8080, 8443) or (9000 <= p <= 9999)
                 if p in NON_WEB_PORTS or not is_tcp:
                     is_web = False
-                ports.append({
+                rec = {
                     "port": p,
                     "tcp": is_tcp,
                     "udp": is_udp,
@@ -2508,7 +2635,10 @@ def scan_once(trigger="auto"):
                     "banner": info.get("banner"),
                     "well_known": WELL_KNOWN.get(p),
                     "url": ("%s://%s:%d" % (scheme, ip, p)) if is_web else None,
-                })
+                }
+                if proc_name:
+                    rec["process"] = proc_name
+                ports.append(rec)
             ping_ms, ping_method = lat_map.get(ip, (None, None))
             if is_online:
                 last_seen_epoch, last_seen_at = seen_now, seen_at
@@ -2576,7 +2706,10 @@ def scan_once(trigger="auto"):
         prog_end(scan_ok, scan_err)
         with _lock:
             _state["scanning"] = False
-        _scan_lock.release()
+        try:
+            _scan_lock.release()
+        except RuntimeError:
+            pass
     return True
 
 
@@ -6653,7 +6786,14 @@ def build_state(authenticated=False):
             st["hosts"].append(h)
             by_ip[ip] = h
 
-    ded_order = sorted(ranges.keys(), key=ip_key)
+    server_order = []
+    for s in (cfg.get("servers") or []):
+        if isinstance(s, dict) and s.get("ip") and s.get("ip") not in server_order:
+            server_order.append(s.get("ip"))
+    ded_order = [ip for ip in server_order if ip in ranges]
+    for ip in ranges:
+        if ip not in ded_order:
+            ded_order.append(ip)
     for h in st["hosts"]:
         ip = h["ip"]
         srv_name = next((s.get("name") for s in (cfg.get("servers") or []) if isinstance(s, dict) and s.get("ip") == ip), None)
@@ -6662,6 +6802,9 @@ def build_state(authenticated=False):
         h["dedicated"] = ip in ranges
         h["range"] = ranges.get(ip)
         h["pinned"] = ded_order.index(ip) if ip in ranges else None
+        if ip in ranges:
+            h["origin"] = "local"
+            h["added_via"] = "LOCAL"
         used = set()
         for p in h["ports"]:
             p.setdefault("tcp", True)
@@ -6682,9 +6825,13 @@ def build_state(authenticated=False):
                 p["name"], p["source"] = p["well_known"], "padrao"
             elif p.get("server"):
                 p["name"], p["source"] = p["server"], "servidor"
+            elif p.get("process"):
+                p["name"], p["source"] = p["process"], "processo"
             else:
                 p["name"] = ("UDP %d" % p["port"]) if (p["udp"] and not p["tcp"]) else ("Porta %d" % p["port"])
                 p["source"] = "desconhecido"
+            docker_name = (d.get("container") if isinstance(d, dict) else None) or None
+            p["service"] = p.get("label") or docker_name or p.get("process") or p.get("app_name") or p.get("name") or ""
             used.add(p["port"])
         spec_ports = ports_for_ip(cfg, ip) if ip in ranges else []
         if ip in ranges:
@@ -7106,6 +7253,16 @@ def _remote_clean_port(p):
                          "image": _tg_image_short(_remote_clean_str(d.get("image"), 200)),
                          "state": _remote_clean_str(d.get("state"), 20).lower(),
                          "internal": _remote_int(d.get("internal"), 1, 65535)}
+    if p.get("process"):
+        out["process"] = _remote_clean_str(p.get("process"), 80)
+    if p.get("service"):
+        out["service"] = _remote_clean_str(p.get("service"), 80)
+    elif out.get("docker") and out["docker"].get("container"):
+        out["service"] = out["docker"]["container"]
+    elif out.get("process"):
+        out["service"] = out["process"]
+    elif name:
+        out["service"] = name
     if p.get("app_name"):
         out["app_name"] = _remote_clean_str(p.get("app_name"), 80)
         out["upgrade_available"] = bool(p.get("upgrade_available"))
@@ -7399,7 +7556,7 @@ def remote_list(include_metrics=True):
     out = []
     with _remote_lock:
         _dedup_changed = _remote_dedupe_locked()
-        for k in sorted(_remote_meta.keys(), key=lambda x: (str(_remote_meta[x].get("nas_name") or x).lower(), x)):
+        for k in sorted(_remote_meta.keys(), key=lambda x: (float((_remote_meta[x] or {}).get("first_seen") or 0), x)):
             m = _remote_meta[k]
             ls = float(m.get("last_seen") or 0)
             age = max(0, int(now - ls)) if ls else None
@@ -7414,6 +7571,9 @@ def remote_list(include_metrics=True):
                 "remote_ip": m.get("remote_ip"),
                 "nas_ip": m.get("nas_ip") or "",
                 "local_ip": m.get("nas_ip") or "",
+                "origin": "api",
+                "added_via": "API",
+                "first_seen": m.get("first_seen"),
                 "has_metrics": k in _remote_snaps,
                 "last_reconnect_at": m.get("last_reconnect_at"),
             }
@@ -7530,10 +7690,14 @@ def _remote_cmd_prune_locked(now=None):
             if c.get("status") in ("queued", "dispatched") and now > float(c.get("expires_at") or 0):
                 c["status"] = "expired"
                 c["message"] = "Comando expirou sem resposta do agente remoto."
+                c["message_key"] = "cmd.expired"
+                c["message_vars"] = {}
                 c["updated_at"] = now
             elif c.get("status") == "running" and now - float(c.get("updated_at") or 0) > REMOTE_CMD_RUNNING_MAX_SEC:
                 c["status"] = "expired"
                 c["message"] = "Comando em execução sem atualização do agente remoto há muito tempo."
+                c["message_key"] = "cmd.runningStale"
+                c["message_vars"] = {}
                 c["updated_at"] = now
             upd = float(c.get("updated_at") or c.get("created_at") or 0)
             if now - upd <= REMOTE_CMD_HIST_TTL_SEC:
@@ -7544,11 +7708,41 @@ def _remote_cmd_prune_locked(now=None):
             _remote_cmds.pop(ck, None)
 
 
+def _cmd_i18n_fields(c):
+    """Chaves estruturadas para o banner traduzir em tempo real."""
+    if not isinstance(c, dict):
+        return {}
+    st = str(c.get("status") or "")
+    action = str(c.get("action") or "")
+    key = c.get("message_key")
+    vars_ = dict(c.get("message_vars") or {})
+    if not key:
+        if st == "queued":
+            key = "cmd.queued"
+        elif st == "dispatched":
+            key = "cmd.dispatched"
+        elif st == "expired":
+            key = "cmd.expired"
+        elif st in ("ok", "done"):
+            key = "cmd.done"
+        elif st == "error":
+            key = "cmd.error"
+        elif st == "running":
+            key = "cmd.running"
+        else:
+            key = "cmd.status"
+    if action and "action" not in vars_:
+        vars_["action"] = action
+    if c.get("target") and "target" not in vars_:
+        vars_["target"] = c.get("target")
+    return {"message_key": key, "message_vars": vars_}
+
+
 def _remote_cmd_public(c):
     if not isinstance(c, dict):
         return None
     ts = float(c.get("updated_at") or c.get("created_at") or 0)
-    return {
+    out = {
         "id": c.get("id"),
         "action": c.get("action"),
         "target": c.get("target"),
@@ -7558,6 +7752,12 @@ def _remote_cmd_public(c):
         "ts": ts or None,
         "ts_brt": fmt(datetime.fromtimestamp(ts, TZ)) if ts else None,
     }
+    out.update(_cmd_i18n_fields(c))
+    if c.get("batch"):
+        out["batch"] = True
+        out["batch_scope"] = c.get("batch_scope")
+        out["batch_total"] = c.get("batch_total")
+    return out
 
 
 def remote_cmd_summary(nas_id):
@@ -7637,6 +7837,8 @@ def remote_enqueue_command(nas_id, action, params=None, requested_by=None):
             "status": "queued",
             "progress": 15 if action == "reboot" else 10,
             "message": "Comando enfileirado; aguardando o agente remoto buscar…",
+            "message_key": "cmd.queued",
+            "message_vars": {"action": action},
             "requested_by": _remote_clean_str(requested_by, 40),
             "created_at": now,
             "updated_at": now,
@@ -7665,27 +7867,62 @@ def remote_enqueue_command(nas_id, action, params=None, requested_by=None):
 
 
 def remote_dispatch_commands(nas_id):
-    """Entrega comandos pendentes (queued) para o agente remoto e marca como dispatched."""
-    ck = remote_canon_id(nas_id) or str(nas_id or "").strip().lower()
+    """Entrega comandos pendentes (queued) e reenvia dispatched sem progresso."""
+    raw = str(nas_id or "").strip()
+    real_key, meta, _online = _remote_resolve_agent(raw)
+    ck = remote_canon_id(real_key or raw) or raw.lower()
     if not ck:
         return []
     now = time.time()
     out = []
     with _remote_cmd_lock:
         _remote_cmd_prune_locked(now)
-        for c in _remote_cmds.get(ck) or []:
-            if c.get("status") == "queued" and now <= float(c.get("expires_at") or 0):
-                c["status"] = "dispatched"
-                c["progress"] = max(_cmd_clamp_progress(c.get("progress"), 0), 25)
-                c["dispatched_at"] = now
-                c["updated_at"] = now
-                c["message"] = "Comando entregue ao agente remoto; executando…"
-                out.append({
-                    "id": c["id"],
-                    "action": c["action"],
-                    "params": dict(c.get("params") or {}),
-                    "created_at": c["created_at"],
-                })
+        keys = [ck]
+        if real_key:
+            keys.append(remote_canon_id(real_key) or real_key)
+            keys.append(str(real_key).lower())
+        seen_keys = []
+        for key in keys:
+            if key and key not in seen_keys:
+                seen_keys.append(key)
+        cmds = []
+        for key in seen_keys:
+            for c in _remote_cmds.get(key) or []:
+                if c not in cmds:
+                    cmds.append(c)
+        if not cmds:
+            # fallback: procura a fila pelo ID canônico em qualquer chave
+            for key, lst in list(_remote_cmds.items()):
+                if remote_canon_id(key) == ck or key == ck:
+                    cmds.extend(lst or [])
+        for c in cmds:
+            st = c.get("status")
+            if now > float(c.get("expires_at") or 0):
+                continue
+            deliver = False
+            if st == "queued":
+                deliver = True
+            elif st == "dispatched":
+                last = float(c.get("dispatched_at") or c.get("updated_at") or 0)
+                n = int(c.get("dispatch_count") or 1)
+                if n < 12 and (now - last) >= 3.0:
+                    deliver = True
+            if not deliver:
+                continue
+            c["status"] = "dispatched"
+            c["progress"] = max(_cmd_clamp_progress(c.get("progress"), 0), 25)
+            c["dispatched_at"] = now
+            c["updated_at"] = now
+            c["dispatch_count"] = int(c.get("dispatch_count") or 0) + 1
+            c["message"] = "Comando entregue ao agente remoto; executando…"
+            c["message_key"] = "cmd.dispatched"
+            c["message_vars"] = {"action": c.get("action") or ""}
+            out.append({
+                "id": c["id"],
+                "action": c["action"],
+                "params": dict(c.get("params") or {}),
+                "created_at": c["created_at"],
+            })
     return out
 
 
@@ -7726,6 +7963,8 @@ def remote_record_command_result(nas_id, cmd_id, ok, message="", details=None, s
                         c["progress"] = _cmd_clamp_progress(c.get("progress"), 25)
                     if msg:
                         c["message"] = msg
+                        c["message_key"] = "cmd.running"
+                        c["message_vars"] = {"detail": msg}
                     c["updated_at"] = now
                     return 200, {"ok": True, "cmd_id": cid, "status": "running", "progress": c.get("progress")}
                 c["status"] = "ok" if st == "done" else "error"
@@ -7736,6 +7975,8 @@ def remote_record_command_result(nas_id, cmd_id, ok, message="", details=None, s
                 else:
                     c["progress"] = _cmd_clamp_progress(c.get("progress"), 0)
                 c["message"] = msg or ("Comando concluído com sucesso." if st == "done" else "Falha ao executar o comando no NAS remoto.")
+                c["message_key"] = "cmd.done" if st == "done" else "cmd.error"
+                c["message_vars"] = {"detail": c["message"]}
                 c["updated_at"] = now
                 log("remoto %s: comando %s (%s) -> %s: %s" % (
                     c.get("nas_id") or ck, c.get("action"), cid[:8], c["status"], c["message"][:160]))
@@ -7760,6 +8001,8 @@ def remote_finish_rescan_on_push(nas_id):
                 c["status"] = "ok"
                 c["progress"] = 100
                 c["message"] = "Snapshot atualizado enviado ao Monitor NAS."
+                c["message_key"] = "cmd.rescanDone"
+                c["message_vars"] = {}
                 c["updated_at"] = now
                 n += 1
     return n
@@ -7808,13 +8051,15 @@ def local_cmd_public(ip):
         if now - ts > LOCAL_CMD_HIST_TTL_SEC:
             _local_cmds.pop(ip, None)
             return None
-        return {
+        out = {
             "id": c.get("id"), "action": c.get("action"), "target": c.get("target"),
             "status": c.get("status"), "message": c.get("message") or "",
             "progress": _cmd_clamp_progress(c.get("progress"), 0),
             "ts": ts or None,
             "ts_brt": fmt(datetime.fromtimestamp(ts, TZ)) if ts else None,
         }
+        out.update(_cmd_i18n_fields(c))
+        return out
 
 
 def _tn_job_info(ip, cfg_tn, job_id):
@@ -7910,6 +8155,8 @@ def _upg_batch_public(b):
         "batch": True, "batch_scope": b.get("scope") or "all", "batch_total": total, "batch_index": min(b.get("index", 0) + 1, total),
         "batch_apps": [a["name"] for a in b["apps"]],
         "batch_failed": list(b.get("failed") or []),
+        "message_key": "cmd.batchRunning" if b.get("status") == "running" else ("cmd.done" if b.get("status") in ("ok", "done") else "cmd.error"),
+        "message_vars": {"index": min(b.get("index", 0) + 1, total), "total": total, "app": (b["apps"][min(b.get("index", 0), total - 1)]["name"] if b.get("apps") else "")},
         "ts": ts or None,
         "ts_brt": fmt(datetime.fromtimestamp(ts, TZ)) if ts else None,
     }
@@ -8835,11 +9082,13 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"ok": True, "role": "host", "mode": "mesh", "version": MONITOR_VERSION})
         if path == "/api/i18n":
             try:
-                from i18n import SUPPORTED, DEFAULT_LANGUAGE, detect_from_accept, load_locale, normalize_lang
+                from i18n import SUPPORTED, DEFAULT_LANGUAGE, default_language, load_locale, normalize_lang
                 q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
                 lang = (q.get("lang") or [""])[0]
+                # Fresh install / first visit: always English unless the client asks explicitly.
+                # Do not auto-switch from Accept-Language or the browser locale.
                 if not lang:
-                    lang = DEFAULT_LANGUAGE
+                    lang = default_language()
                 lang = normalize_lang(lang)
                 return self._send(200, {"ok": True, "lang": lang, "default": DEFAULT_LANGUAGE,
                                         "supported": list(SUPPORTED), "strings": load_locale(lang)})
