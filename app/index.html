@@ -138,7 +138,8 @@ tr.sys-row td{opacity:.72}
 .card.hl{border-color:#263b63}
 .card.off{opacity:.82}
 .ch{padding:13px 15px 11px;background:rgba(17,29,53,.65);border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
-.ch-top{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.ch-top,.ch-top.rem-top{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;width:100%}
+.ch-top .ch-badges,.ch-top.rem-top .ch-badges{margin-left:auto;justify-content:flex-end}
 .ch-top.has-dev{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px}
 .ch-top.has-dev .ch-title{min-width:0}
 .ch-top.has-dev .ch-badges{justify-self:end}
@@ -158,9 +159,9 @@ tr.sys-row td{opacity:.72}
 .dev-badge.dt-console{color:#fdba74;border-color:rgba(251,146,60,.4)}
 @media (max-width:520px){.dev-badge .dl{display:none}.dev-badge{padding:3px 6px}}
 .ch-title{display:flex;align-items:center;gap:7px;min-width:0;flex:1}
-.dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto;display:inline-block}
-.dot.on{background:var(--ok);box-shadow:0 0 8px rgba(34,197,94,.75)}
-.dot.off{background:#475569}
+.dot{width:12px;height:12px;border-radius:50%;flex:0 0 auto;display:inline-block}
+.dot.on{background:#22c55e;box-shadow:0 0 10px rgba(34,197,94,.9)}
+.dot.off{background:#ef4444;box-shadow:0 0 8px rgba(239,68,68,.7)}
 .card.dev-card .dot{width:12px;height:12px}
 .card.dev-card .dot.on{background:#22c55e;box-shadow:0 0 10px rgba(34,197,94,.9)}
 .card.dev-card .dot.off{background:#ef4444;box-shadow:0 0 8px rgba(239,68,68,.7)}
@@ -173,11 +174,18 @@ button.unmon{font-size:11px;padding:3px 8px}
   font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;flex:0 0 auto;
   background:#172542;border:1px solid #2b4270;color:#93c5fd;font-variant-numeric:tabular-nums;
 }
-.srv-name{
+.srv-name,button.srv-name,button.srv-name.edit{
   font-size:15px;font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;
   display:inline-flex;align-items:center;width:auto;max-width:100%;flex:0 1 auto;
   padding:2px 9px;border-radius:6px;background:#172542;border:1px solid #2b4270;
 }
+.origin-pill{
+  display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
+  font-size:10px;font-weight:800;letter-spacing:.06em;padding:1px 7px;border-radius:999px;
+  font-variant-numeric:tabular-nums;cursor:help;line-height:1.4;
+}
+.origin-pill.local{background:rgba(56,189,248,.14);border:1px solid rgba(56,189,248,.4);color:#7dd3fc}
+.origin-pill.api{background:rgba(167,139,250,.16);border:1px solid rgba(167,139,250,.45);color:#c4b5fd}
 .ch-badges{display:flex;align-items:center;gap:6px;flex:0 0 auto}
 .port-cnt{
   font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;
@@ -382,7 +390,9 @@ details.free .nx{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font
 details.free .warn{margin:0 15px 8px;padding:6px 9px;border-radius:7px;background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3);color:#fcd34d;font-size:11.5px}
 .freelist{display:flex;flex-wrap:wrap;gap:4px;padding:0 15px 12px}
 .badge{font-size:11px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;padding:2px 6px;border-radius:5px;border:1px solid var(--line);background:#0c172b;color:#86efac}
-.badge.used{background:#11192b;color:#475569;border-color:transparent;text-decoration:line-through}
+.badge.used{background:#11192b;color:#475569;border-color:transparent;text-decoration:line-through;cursor:help}
+#pluginMount{position:relative;z-index:1}
+#pluginMount [id^="pluginView-"]{isolation:isolate}
 
 /* Progress bar */
 .prog{display:none;background:var(--card);border:1px solid var(--line2);border-radius:12px;padding:13px 16px;margin-bottom:14px}
@@ -598,7 +608,7 @@ body > dialog{z-index:100}
       <div class="brand-txt">
         <div class="title-row">
           <h1>Monitor NAS</h1>
-          <span class="ver-pill" id="monVer" title="Monitor NAS version">v1.4.1</span>
+          <span class="ver-pill" id="monVer" title="Monitor NAS version">v1.4.2</span>
           <span class="ro-pill" id="roPill" data-i18n="nav.readonly">Somente leitura</span>
         </div>
         <div class="sub" id="sub">Carregando…</div>
@@ -660,7 +670,7 @@ body > dialog{z-index:100}
 
   <div class="sect" id="sectDed"><span data-i18n="home.dedicated">Monitored Servers</span><button type="button" class="inact-toggle hidden" id="inactToggle" aria-expanded="false"></button></div>
   <div class="grid" id="gridDed"></div>
-  <div class="sect hidden" id="sectRemote"><span data-i18n="home.remoteSection">Remote NAS</span></div>
+  <div class="sect hidden" id="sectRemote"><span data-i18n="home.dedicated">Monitored Servers</span></div>
   <div class="grid hidden" id="gridRemote"></div>
   <div class="sect" id="sectOther" data-i18n="home.others">Outros dispositivos da rede</div>
   <div class="grid" id="grid"></div>
@@ -1026,9 +1036,25 @@ body > dialog{z-index:100}
   function detectLang(){
     try{
       var saved = localStorage.getItem("monitor_nas_lang");
-      if(saved) return saved;
+      if(saved === "en" || saved === "pt-BR" || saved === "es" || saved === "pt") return saved === "pt" ? "pt-BR" : saved;
     }catch(e){}
     return "en";
+  }
+  function originBadgeHtml(kind){
+    var api = String(kind || "").toUpperCase() === "API";
+    var label = api ? "API" : "LOCAL";
+    var tip = api ? t("home.originApi", "Added via Mesh API from another Monitor NAS.") : t("home.originLocal", "Added manually by IP.");
+    return '<span class="origin-pill ' + (api ? "api" : "local") + '" title="' + esc(tip) + '">' + label + '</span>';
+  }
+  function portServiceName(ports, port){
+    var list = Array.isArray(ports) ? ports : [];
+    for(var i = 0; i < list.length; i++){
+      var pp = list[i] || {};
+      if(Number(pp.port) !== Number(port)) continue;
+      var docker = pp.docker && (pp.docker.container || pp.docker.name);
+      return pp.service || docker || pp.process || pp.app_name || pp.label || pp.name || "";
+    }
+    return "";
   }
   var PLUGINS = {list: [], active: "monitor", loading: false};
   var PLUGIN_HOST = {
@@ -1107,12 +1133,25 @@ body > dialog{z-index:100}
     });
     try{ delete window.__monitorPluginCleanup; }catch(e){ window.__monitorPluginCleanup = undefined; }
   }
-  function activateEmbeddedAssets(root){
+  function scopePluginCss(css, pluginId){
+    var scope = "#pluginView-" + pluginId;
+    css = String(css || "");
+    if(!css.trim()) return "";
+    return css.replace(/(^|})\s*([^@}{][^{]*)\{/g, function(_, brace, selectors){
+      var scoped = selectors.split(",").map(function(sel){
+        sel = sel.trim();
+        if(!sel) return sel;
+        if(sel.indexOf(scope) === 0) return sel;
+        if(sel === "html" || sel === "body" || sel === ":root") return scope;
+        return scope + " " + sel;
+      }).join(", ");
+      return brace + " " + scoped + "{";
+    });
+  }
+  function activateEmbeddedAssets(root, pluginId){
     if(!root) return;
     Array.prototype.forEach.call(root.querySelectorAll("style"), function(old){
-      var st = document.createElement("style");
-      st.textContent = old.textContent;
-      document.head.appendChild(st);
+      old.textContent = scopePluginCss(old.textContent, pluginId || (root.id || "").replace(/^pluginView-/, ""));
     });
     Array.prototype.forEach.call(root.querySelectorAll("script"), function(old){
       var s = document.createElement("script");
@@ -1123,25 +1162,39 @@ body > dialog{z-index:100}
       old.parentNode.replaceChild(s, old);
     });
   }
-  function pluginMountHtml(id, html){
+  function pluginMountHtml(id, html, css){
     var mount = $("pluginMount");
     if(!mount) return;
     var old = document.getElementById("pluginView-" + id);
     if(old) old.remove();
+    var oldCss = document.getElementById("plugin-css-" + id);
+    if(oldCss) oldCss.remove();
     var wrap = document.createElement("div");
     wrap.id = "pluginView-" + id;
-    wrap.className = "hidden";
-    wrap.innerHTML = html || "";
+    wrap.className = "hidden plugin-scope";
+    wrap.setAttribute("data-plugin-scope", id);
+    if(css){
+      var st = document.createElement("style");
+      st.id = "plugin-css-" + id;
+      st.textContent = scopePluginCss(css, id);
+      wrap.appendChild(st);
+    }
+    var body = document.createElement("div");
+    body.className = "plugin-body";
+    body.innerHTML = html || "";
+    wrap.appendChild(body);
     mount.appendChild(wrap);
     beginPluginMount();
-    activateEmbeddedAssets(wrap);
+    activateEmbeddedAssets(wrap, id);
     unwrapPluginListeners();
+    if(PLUGINS.active === id){
+      wrap.classList.remove("hidden");
+      var mon = document.querySelector("main.wrap:not([id^='pluginView'])");
+      if(mon) mon.classList.add("hidden");
+    }
   }
   function setPluginView(id){
     var next = id || "monitor";
-    if(PLUGINS.active !== "monitor" && next !== PLUGINS.active){
-      unmountPlugins({clearContainer: next === "monitor"});
-    }
     PLUGINS.active = next;
     if(next !== "monitor" && !document.getElementById("pluginView-" + next) && !PLUGINS.loading){
       loadPlugins();
@@ -1214,17 +1267,13 @@ body > dialog{z-index:100}
       (info.plugins || []).forEach(function(p){
         api("/plugins/" + encodeURIComponent(p.id) + "/frontend").then(function(fe){
           if(!fe || !fe.frontend) return;
-          if(fe.frontend.css){
-            var st = document.getElementById("plugin-css-" + p.id);
-            if(!st){ st = document.createElement("style"); st.id = "plugin-css-" + p.id; document.head.appendChild(st); }
-            st.textContent = fe.frontend.css;
-          }
-          pluginMountHtml(p.id, fe.frontend.html || "");
+          pluginMountHtml(p.id, fe.frontend.html || "", fe.frontend.css || "");
           if(fe.frontend.js){
             wrapPluginListeners();
             try{ (0, eval)(fe.frontend.js); }catch(e){ console.warn("plugin js", p.id, e); }
             unwrapPluginListeners();
           }
+          if(PLUGINS.active === p.id) setPluginView(p.id);
         });
       });
       if(PLUGINS.active !== "monitor"){
@@ -1251,26 +1300,38 @@ body > dialog{z-index:100}
     }
     return copyTextFallback(text);
   }
+  function copyHostContainer(){
+    var open = document.querySelector("dialog[open]");
+    if(open) return open;
+    return document.body;
+  }
   function copyTextFallback(text){
     return new Promise(function(resolve, reject){
+      var prev = document.activeElement;
+      var host = copyHostContainer();
       try{
         var ta = document.createElement("textarea");
         ta.value = text;
         ta.setAttribute("readonly", "");
         ta.style.position = "fixed";
-        ta.style.top = "-1000px";
-        ta.style.left = "-1000px";
+        ta.style.top = "0";
+        ta.style.left = "0";
+        ta.style.width = "2em";
+        ta.style.height = "2em";
         ta.style.opacity = "0";
-        document.body.appendChild(ta);
-        ta.focus();
+        ta.style.zIndex = "9999";
+        host.appendChild(ta);
+        try{ ta.focus({preventScroll: true}); }catch(e){ ta.focus(); }
         ta.select();
-        ta.setSelectionRange(0, ta.value.length);
+        ta.setSelectionRange(0, text.length);
         var ok = false;
         try{ ok = document.execCommand("copy"); }catch(e){ ok = false; }
-        document.body.removeChild(ta);
+        if(ta.parentNode) ta.parentNode.removeChild(ta);
+        try{ if(prev && prev.focus) prev.focus({preventScroll: true}); }catch(e){}
         if(ok) resolve();
         else reject(new Error("copy failed"));
       }catch(err){
+        try{ if(prev && prev.focus) prev.focus({preventScroll: true}); }catch(e){}
         reject(err);
       }
     });
@@ -1917,7 +1978,7 @@ function tempColor(t){
     out += '<div class="ch-top' + (devB ? ' has-dev' : '') + '">';
     out += '<div class="ch-title"><span class="dot ' + (h.online ? 'on' : 'off') + '"></span>' +
            (canEdit ? '<button type="button" class="srv-name edit" data-host="' + esc(h.ip) + '" title="' + esc(t("settings.serverEdit", "Edit")) + '">' + esc(dispName) + '</button>' : '<span class="srv-name" title="' + esc(dispName) + '">' + esc(dispName) + '</span>') +
-           '<span class="srv-ip">' + esc(h.ip) + '</span>' +
+           '<span class="srv-ip">' + esc(h.ip) + '</span>' + originBadgeHtml(h.added_via || h.origin || "LOCAL") +
            '</div>';
     if(devB) out += devB;
     var appUpgs = Array.isArray(h.app_upgrades) ? h.app_upgrades : [];
@@ -1996,7 +2057,12 @@ function tempColor(t){
       if(!h.is_local) out += '<div class="meta" style="padding:0 15px 6px">' + esc(t("home.udpRemoteHint", "Remote UDP only appears when the service replies; silent UDP may not be detected.")) + '</div>';
       out += '<div class="freelist">';
       for(var p = f.start; p <= f.end; p++){
-        out += usedSet[p] ? '<span class="badge used">' + p + '</span>' : '<button class="badge" data-free="' + p + '" title="Copiar ' + p + '">' + p + '</button>';
+        if(usedSet[p]){
+          var svc = portServiceName(h.ports, p) || t("home.portInUse", "In use");
+          out += '<span class="badge used" title="' + esc(svc) + '">' + p + '</span>';
+        } else {
+          out += '<button class="badge" data-free="' + p + '" title="' + esc(t("home.copyPort", "Copy {port}", {port: p})) + '">' + p + '</button>';
+        }
       }
       out += '</div></details>';
     }
@@ -2050,7 +2116,15 @@ function tempColor(t){
     var dcols = String((S && S.devices_per_row) || 4);
     $("grid").classList.remove("cols-1", "cols-2", "cols-3", "cols-4", "cols-5", "cols-6");
     $("grid").classList.add("cols-" + dcols);
-    $("gridDed").innerHTML = ded || '<div class="panel">' + dedEmpty + '</div>';
+    var remotes = (S && Array.isArray(S.remote_nas)) ? S.remote_nas.slice() : [];
+    remotes.sort(function(a, b){
+      var fa = Number(a && a.first_seen) || 0, fb = Number(b && b.first_seen) || 0;
+      if(fa !== fb) return fa - fb;
+      return String((a && a.nas_id) || "").localeCompare(String((b && b.nas_id) || ""));
+    });
+    var remHtml = remotes.map(remoteCardHtml).join("");
+    var dedHtml = (ded || "") + remHtml;
+    $("gridDed").innerHTML = dedHtml || '<div class="panel">' + dedEmpty + '</div>';
     updateInactiveToggle(nInactive);
     $("grid").innerHTML = oth || '<div class="panel">' + (q ? t("home.otherSearch", "Nenhum outro dispositivo corresponde à busca.") : t("home.noOthers", "Nenhum aparelho adicionado ao monitor. Use Configurações para identificar a rede.")) + '</div>';
     $("foot").textContent = t("home.serverTime", "Hora do servidor") + ": " + (S.server_time || "") + " (America/Sao_Paulo)";
@@ -2144,7 +2218,7 @@ function tempColor(t){
   $("btnScan").addEventListener("click", function(){
     if(!AUTH.authenticated){ openLogin(); return; }
     var pb = $("prog"); pb.classList.remove("err"); pb.classList.add("show");
-    $("pgTitle").innerHTML = '<span class="spin"></span>Iniciando verificação…';
+    $("pgTitle").innerHTML = '<span class="spin"></span>' + esc(t("home.scanStarting", "Starting scan…"));
     api("/api/scan", {}).then(function(j){
       if(!j.ok){ toast(j.message || j.error || "Não foi possível iniciar."); return; }
       if(j.message) toast(j.message);
@@ -2509,6 +2583,19 @@ function tempColor(t){
     });
   });
 
+  (function(){
+    var dlg = $("dlgCfg");
+    if(!dlg) return;
+    var downOnBackdrop = false;
+    dlg.addEventListener("mousedown", function(ev){
+      downOnBackdrop = (ev.target === dlg);
+    });
+    dlg.addEventListener("click", function(ev){
+      if(downOnBackdrop && ev.target === dlg) dlg.close();
+      downOnBackdrop = false;
+    });
+  })();
+
   $("dlgCfg").addEventListener("close", function(){
     if($("dlgCfg").returnValue !== "ok") return;
     var tk = {};
@@ -2855,7 +2942,7 @@ function tempColor(t){
     var lang = detectLang();
     if(sel){ sel.value = lang; sel.addEventListener("change", function(){
       try{ localStorage.setItem("monitor_nas_lang", sel.value); }catch(e){}
-      loadI18n(sel.value);
+      loadI18n(sel.value).then(function(){ if(typeof render === "function") render(); });
     }); }
     loadI18n(lang);
     var sw = $("viewSwitch");
@@ -2941,7 +3028,7 @@ function tempColor(t){
     if(rid){
       var rname = b.getAttribute("data-name") || rid;
       rbCtx = {remote_id: rid, name: rname};
-      $("rbTarget").textContent = rname + " · remoto (" + rid + ")";
+      $("rbTarget").textContent = rname + " · " + t("home.originApiShort", "API") + " (" + rid + ")";
       $("rbErr").textContent = ""; $("rbErr").classList.remove("show");
       $("rbOk").disabled = false;
       $("dlgReboot").showModal();
@@ -3220,7 +3307,12 @@ function tempColor(t){
              '<span class="nx">' + (next.length ? esc(t("home.nextFree", "next: {ports}", {ports: next.join(", ")})) : esc(t("home.noneFree", "none free"))) + ' ▾</span></summary>';
       out += '<div class="freelist">';
       for(var p = f.start; p <= f.end; p++){
-        out += usedSet[p] ? '<span class="badge used">' + p + '</span>' : '<button class="badge" data-free="' + p + '" title="' + p + '">' + p + '</button>';
+        if(usedSet[p]){
+          var svcR = portServiceName(r.ports, p) || t("home.portInUse", "In use");
+          out += '<span class="badge used" title="' + esc(svcR) + '">' + p + '</span>';
+        } else {
+          out += '<button class="badge" data-free="' + p + '" title="' + esc(t("home.copyPort", "Copy {port}", {port: p})) + '">' + p + '</button>';
+        }
       }
       out += '</div></details>';
     }
@@ -3240,6 +3332,31 @@ function tempColor(t){
     var st = lc && String(lc.status || "");
     return st === "queued" || st === "dispatched" || st === "running";
   }
+  function cmdActionLabel(lc){
+    if(!lc) return t("cmd.command", "Command");
+    if(lc.batch){
+      if(lc.batch_scope === "selected") return lc.batch_total === 1 ? t("cmd.upgrade", "Upgrade") : t("cmd.upgradeSelected", "Upgrade selected");
+      return t("cmd.upgradeAll", "Upgrade all");
+    }
+    var map = {reboot: t("cmd.reboot", "Reboot"), app_upgrade: t("cmd.upgrade", "Upgrade"), rescan: t("cmd.rescan", "Refresh")};
+    return map[lc.action] || lc.action || t("cmd.command", "Command");
+  }
+  function cmdMessageText(lc){
+    if(!lc) return "";
+    var key = lc.message_key;
+    var vars = lc.message_vars && typeof lc.message_vars === "object" ? lc.message_vars : {};
+    if(key){
+      var translated = t(key, null, vars);
+      if(translated && translated !== key) return translated;
+    }
+    var st = String(lc.status || "");
+    if(st === "queued") return t("cmd.queued", "Command queued; waiting for the remote agent…");
+    if(st === "dispatched") return t("cmd.dispatched", "Command delivered to the remote agent; executing…");
+    if(st === "expired") return t("cmd.expired", "Command timed out without response from the remote agent.");
+    if(st === "running") return t("cmd.running", "Command running on the remote agent…");
+    if(st === "error") return lc.message || t("cmd.error", "The remote command failed.");
+    return lc.message || "";
+  }
   function remoteCmdBannerHtml(lc){
     if(!lc || !lc.status) return "";
     var st = String(lc.status || "");
@@ -3247,13 +3364,11 @@ function tempColor(t){
     // concluído com sucesso: oculta a faixa (fica visível só em andamento ou em falha/expirado)
     if(done) return "";
     var ico = (st === "error" || st === "expired") ? "✕" : "⏳";
-    var actMap = {reboot: "Reinício", app_upgrade: "Upgrade", rescan: "Atualização"};
-    var lbl = actMap[lc.action] || lc.action || "Comando";
-    if(lc.batch) lbl = lc.batch_scope === "selected" ? (lc.batch_total === 1 ? "Upgrade" : "Atualizar selecionados") : "Atualizar todos";
+    var lbl = cmdActionLabel(lc);
     if(lc.target) lbl += " (" + lc.target + ")";
     var pct = cmdProgressPct(lc);
     return '<div class="rem-cmd rcmd-bar st-' + esc(st) + (cmdIsActive(lc) ? ' rc-active' : '') + '">' +
-           '<div class="rc-head"><span class="rc-txt"><b>' + ico + ' ' + esc(lbl) + ':</b> ' + esc(lc.message || "") + '</span>' +
+           '<div class="rc-head"><span class="rc-txt"><b>' + ico + ' ' + esc(lbl) + ':</b> ' + esc(cmdMessageText(lc)) + '</span>' +
            '<span class="rc-right"><span class="rc-pct">' + pct + '%</span>' +
            (lc.ts_brt ? '<span class="rc-ts">' + esc(lc.ts_brt) + '</span>' : '') + '</span></div>' +
            '<div class="rc-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div class="rc-fill" style="width:' + pct + '%"></div></div>' +
@@ -3272,7 +3387,7 @@ function tempColor(t){
     var out = '<div class="card hl remote' + rcol.cls + (on ? '' : ' off') + '"' + rcol.style + ' data-remote-card="' + esc(r.nas_id) + '"><div class="ch"><div class="ch-top rem-top"><div class="ch-title">';
     var rip = r.nas_ip || r.local_ip || "";
     out += '<span class="dot ' + (on ? 'on' : 'off') + '"></span><span class="srv-name">' + esc(name) + '</span>' +
-           (rip ? '<span class="srv-ip">' + esc(rip) + '</span>' : '') +
+           (rip ? '<span class="srv-ip">' + esc(rip) + '</span>' : '') + originBadgeHtml(r.added_via || r.origin || "API") +
            '</div>';
     var updBtn = "";
     if(appUpgs.length){
@@ -3299,13 +3414,9 @@ function tempColor(t){
     return out;
   }
   function renderRemote(){
-    var list = (S && Array.isArray(S.remote_nas)) ? S.remote_nas : [];
     var sec = $("sectRemote"), grid = $("gridRemote");
-    if(!sec || !grid) return;
-    sec.classList.toggle("hidden", !list.length);
-    grid.classList.toggle("hidden", !list.length);
-    if(!list.length){ grid.innerHTML = ""; return; }
-    grid.innerHTML = list.map(remoteCardHtml).join("");
+    if(sec) sec.classList.add("hidden");
+    if(grid){ grid.classList.add("hidden"); grid.innerHTML = ""; }
   }
 
   function raCopy(text, okMsg){
@@ -3346,20 +3457,7 @@ function tempColor(t){
         else toast((j && j.error) || "Não foi possível gerar o novo token.");
       }).catch(function(){ toast("Falha de conexão."); }).finally(function(){ b.disabled = false; });
     });
-    $("gridRemote").addEventListener("click", function(ev){
-      var fb = ev.target.closest ? ev.target.closest("button[data-free]") : null;
-      if(fb){
-        var v = fb.dataset.free;
-        copyTextToClipboard(v).then(function(){ toast(String(v)); }, function(){ toast(String(v)); });
-        return;
-      }
-      var portsBtn = ev.target.closest ? ev.target.closest("[data-ports-toggle]") : null;
-      if(portsBtn){
-        var k = portsBtn.getAttribute("data-ports-toggle");
-        if(openPortsTabs.has(k)) openPortsTabs.delete(k); else openPortsTabs.add(k);
-        render(); renderRemote();
-        return;
-      }
+    function onRemoteGridClick(ev){
       var rs = ev.target.closest ? ev.target.closest("button.rem-rescan[data-remote-rescan]") : null;
       if(rs){
         if(!AUTH.authenticated) return;
@@ -3385,7 +3483,9 @@ function tempColor(t){
         toast(j && j.ok ? "NAS remoto removido." : ((j && j.error) || "Não foi possível remover."));
         load();
       }).catch(function(){ toast("Falha de conexão."); });
-    });
+    }
+    if($("gridRemote")) $("gridRemote").addEventListener("click", onRemoteGridClick);
+    if($("gridDed")) $("gridDed").addEventListener("click", onRemoteGridClick);
     $("btnCfg").addEventListener("click", function(){ setTimeout(raLoadConfig, 50); });
   })();
 

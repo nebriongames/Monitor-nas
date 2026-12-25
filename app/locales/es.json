@@ -118,7 +118,7 @@
     "showSystemPorts": "+ {n} puertos del sistema",
     "hideSystemPorts": "− ocultar {n} puertos del sistema",
     "portsFooter": "Puertos",
-    "remoteSection": "NAS remotos",
+    "remoteSection": "Servidores Monitoreados",
     "loadError": "No se pudo cargar el monitor",
     "scanDone": "Verificación concluida. Diagnóstico PDF liberado por 15 min.",
     "freePorts": "Puertos libres en el rango",
@@ -135,7 +135,13 @@
     "sysVersion": "Versión del sistema Monitor NAS: {version}",
     "loadingData": "Cargando datos del monitor…",
     "connecting": "Conectando al servidor de Monitor NAS…",
-    "pdfTitle": "Genera un informe PDF con el diagnóstico de todos los NAS"
+    "pdfTitle": "Genera un informe PDF con el diagnóstico de todos los NAS",
+    "originLocal": "LOCAL: añadido manualmente por IP.",
+    "originApi": "API: enviado o configurado desde otro servidor mediante la API Mesh.",
+    "originApiShort": "API",
+    "portInUse": "En uso",
+    "copyPort": "Copiar {port}",
+    "scanStarting": "Iniciando verificación…"
   },
   "device": {
     "router": "Router",
@@ -310,5 +316,23 @@
     "remoteStale": "El agente remoto no envía desde hace más de 60 s (los datos siguientes son del último envío).",
     "noReply": "El servidor no respondió en la última verificación.",
     "appPorts": "Puertos de apps/contenedores"
+  },
+  "cmd": {
+    "command": "Comando",
+    "reboot": "Reinicio",
+    "upgrade": "Upgrade",
+    "rescan": "Actualización",
+    "upgradeAll": "Actualizar todos",
+    "upgradeSelected": "Actualizar seleccionados",
+    "queued": "Comando en cola; esperando al agente remoto…",
+    "dispatched": "Comando entregado al agente remoto; ejecutando…",
+    "running": "Comando en ejecución en el agente remoto…",
+    "expired": "El comando expiró sin respuesta del agente remoto.",
+    "runningStale": "El comando remoto dejó de informar progreso.",
+    "done": "Comando completado con éxito.",
+    "error": "Falló el comando remoto.",
+    "rescanDone": "Instantánea actualizada enviada a Monitor NAS.",
+    "batchRunning": "Actualizando {index}/{total}: {app}…",
+    "status": "Estado del comando actualizado."
   }
 }

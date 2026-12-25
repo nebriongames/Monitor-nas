@@ -16,6 +16,7 @@ from runtime_cfg import (
     derive_node_id,
     derive_node_name,
     display_mesh_url,
+    mesh_api_url,
     mesh_unregister_url,
     normalize_mesh_target,
     sanitize_push_destinations,
@@ -137,6 +138,16 @@ def build_push_payload(server_mod) -> dict:
                         rec["label"] = p.get("label")
                     if p.get("docker"):
                         rec["docker"] = p.get("docker")
+                    if p.get("process"):
+                        rec["process"] = p.get("process")
+                    if p.get("service"):
+                        rec["service"] = p.get("service")
+                    elif p.get("docker") and isinstance(p.get("docker"), dict) and p["docker"].get("container"):
+                        rec["service"] = p["docker"].get("container")
+                    elif p.get("process"):
+                        rec["service"] = p.get("process")
+                    elif p.get("name"):
+                        rec["service"] = p.get("name")
                     if p.get("app_name"):
                         rec["app_name"] = p.get("app_name")
                         rec["upgrade_available"] = bool(p.get("upgrade_available"))
@@ -183,7 +194,7 @@ def build_push_payload(server_mod) -> dict:
             sys_n += 1
         else:
             scan_n += 1
-    version = getattr(server_mod, "MONITOR_VERSION", "1.4.1")
+    version = getattr(server_mod, "MONITOR_VERSION", "1.4.2")
     snap = dict(snap)
     snap.setdefault("agent_version", version)
     snap.setdefault("hostname", name)
@@ -244,7 +255,7 @@ def _post(url: str, key: str, payload: dict, timeout: float = 12.0) -> dict:
             "Content-Type": "application/json",
             "Authorization": "Bearer " + key,
             "X-Agent-Token": key,
-            "User-Agent": "MonitorNAS-Mesh/1.4.1",
+            "User-Agent": "MonitorNAS-Mesh/1.4.2",
         },
     )
     ctx = ssl._create_unverified_context()
@@ -283,10 +294,166 @@ def _stamp_result(ok: bool, status=None, error=None) -> dict:
     }
 
 
+_cmd_seen: List[str] = []
+_cmd_seen_lock = threading.Lock()
+CMD_POLL_SEC = float(os.environ.get("MESH_CMD_POLL_SEC", "3"))
+
+
+def _mark_cmd_seen(cid: str) -> bool:
+    cid = str(cid or "").strip()
+    if not cid:
+        return False
+    with _cmd_seen_lock:
+        if cid in _cmd_seen:
+            return False
+        _cmd_seen.append(cid)
+        if len(_cmd_seen) > 64:
+            del _cmd_seen[:-64]
+        return True
+
+
+def _local_tn_cfg(server_mod) -> dict:
+    cfg = {}
+    try:
+        cfg = server_mod.load_config()
+    except Exception:
+        cfg = {}
+    keys = cfg.get("truenas_keys") or {}
+    local_ip = getattr(server_mod, "LOCAL_IP", "") or ""
+    tn = keys.get(local_ip) or keys.get("127.0.0.1") or {}
+    return tn if isinstance(tn, dict) else {}
+
+
+def _report_command_result(dest: dict, nas_id: str, cmd_id: str, ok: bool, message: str,
+                           status: Optional[str] = None, progress: Optional[int] = None,
+                           default_port: int = 9184) -> None:
+    try:
+        url = mesh_api_url(dest.get("url") or "", "/api/remote/command-result", default_port=default_port)
+    except Exception:
+        return
+    body = {"id": nas_id, "nas_id": nas_id, "cmd_id": cmd_id, "ok": bool(ok), "message": str(message or "")[:300]}
+    if status:
+        body["status"] = status
+    if progress is not None:
+        body["progress"] = progress
+    try:
+        _post(url, dest.get("agent_key") or "", body, timeout=8.0)
+    except Exception:
+        pass
+
+
+def execute_mesh_command(server_mod, dest: dict, cmd: dict, nas_id: str, default_port: int = 9184) -> None:
+    cid = str(cmd.get("id") or "").strip()
+    action = str(cmd.get("action") or "").strip().lower()
+    params = cmd.get("params") if isinstance(cmd.get("params"), dict) else {}
+    if not cid:
+        return
+    _report_command_result(dest, nas_id, cid, True, "running", status="running", progress=40, default_port=default_port)
+    ok, msg = False, "unsupported action"
+    try:
+        if action == "reboot":
+            tn = _local_tn_cfg(server_mod)
+            if not tn.get("key"):
+                ok, msg = False, "TrueNAS API Key is not configured on this server."
+            else:
+                delay = 3
+                try:
+                    delay = int(params.get("delay") or 3)
+                except Exception:
+                    delay = 3
+                ok, msg = server_mod._tn_reboot(getattr(server_mod, "LOCAL_IP", "127.0.0.1"), tn, delay)
+        elif action == "app_upgrade":
+            app_name = str(params.get("app_name") or params.get("app") or "").strip()
+            tn = _local_tn_cfg(server_mod)
+            if not app_name:
+                ok, msg = False, "Invalid app name."
+            elif not tn.get("key"):
+                ok, msg = False, "TrueNAS API Key is not configured on this server."
+            else:
+                ok, detail, _job = server_mod._tn_app_upgrade(getattr(server_mod, "LOCAL_IP", "127.0.0.1"), tn, app_name)
+                msg = detail
+        elif action == "rescan":
+            try:
+                threading.Thread(target=server_mod.scan_once, kwargs={"trigger": "manual"}, daemon=True).start()
+            except Exception:
+                try:
+                    server_mod.scan_once(trigger="manual")
+                except Exception as e:
+                    ok, msg = False, str(e)[:160]
+                else:
+                    ok, msg = True, "Scan refreshed."
+            else:
+                ok, msg = True, "Scan refreshed."
+            try:
+                push_once(server_mod, [dest])
+            except Exception:
+                pass
+        else:
+            ok, msg = False, "Unsupported remote action."
+    except Exception as e:
+        ok, msg = False, "Internal error (%s)." % type(e).__name__
+    _report_command_result(
+        dest, nas_id, cid, ok, msg,
+        status="done" if ok else "error",
+        progress=100 if ok else None,
+        default_port=default_port,
+    )
+
+
+def handle_mesh_commands(server_mod, dest: dict, commands: Any, nas_id: str, default_port: int = 9184) -> None:
+    if not isinstance(commands, list):
+        return
+    for cmd in commands:
+        if not isinstance(cmd, dict):
+            continue
+        cid = str(cmd.get("id") or "").strip()
+        if not cid or not _mark_cmd_seen(cid):
+            continue
+        threading.Thread(
+            target=execute_mesh_command,
+            args=(server_mod, dest, cmd, nas_id, default_port),
+            daemon=True,
+        ).start()
+
+
+def poll_commands_once(server_mod, destinations: Optional[List[Dict[str, str]]] = None) -> dict:
+    config_dir = getattr(server_mod, "CONFIG_DIR", os.path.join(getattr(server_mod, "DATA_DIR", "/data"), "config"))
+    dests = destinations if destinations is not None else load_destinations(config_dir)
+    if not dests:
+        return {"ok": True, "polled": 0}
+    payload = build_push_payload(server_mod)
+    nas_id = payload.get("nas_id") or derive_node_id(fallback_ip=getattr(server_mod, "LOCAL_IP", "") or "")
+    port = int(getattr(server_mod, "PORT", 9184) or 9184)
+    polled = 0
+    for d in dests:
+        try:
+            url = mesh_api_url(d["url"], "/api/remote/commands?id=" + str(nas_id), default_port=port)
+            req = urllib.request.Request(
+                url,
+                method="GET",
+                headers={
+                    "Authorization": "Bearer " + (d.get("agent_key") or ""),
+                    "X-Agent-Token": d.get("agent_key") or "",
+                    "Accept": "application/json",
+                    "User-Agent": "MonitorNAS-Mesh/1.4.2",
+                },
+            )
+            ctx = ssl._create_unverified_context()
+            with urllib.request.urlopen(req, timeout=6, context=ctx) as resp:
+                raw = resp.read().decode("utf-8", "replace")
+            data = json.loads(raw) if raw else {}
+            handle_mesh_commands(server_mod, d, data.get("commands") or [], nas_id, default_port=port)
+            polled += 1
+        except Exception:
+            continue
+    return {"ok": True, "polled": polled}
+
+
 def push_once(server_mod, destinations: Optional[List[Dict[str, str]]] = None) -> dict:
     config_dir = getattr(server_mod, "CONFIG_DIR", os.path.join(getattr(server_mod, "DATA_DIR", "/data"), "config"))
     dests = destinations if destinations is not None else load_destinations(config_dir)
     payload = build_push_payload(server_mod)
+    nas_id = payload.get("nas_id") or derive_node_id(fallback_ip=getattr(server_mod, "LOCAL_IP", "") or "")
     results = {}
     last_error = None
     port = int(getattr(server_mod, "PORT", 9184) or 9184)
@@ -300,6 +467,8 @@ def push_once(server_mod, destinations: Optional[List[Dict[str, str]]] = None) -
             if not ok and resp.get("_status") in (401, 403):
                 err = "auth failed"
             results[dest_id] = _stamp_result(ok, resp.get("_status"), err)
+            if ok:
+                handle_mesh_commands(server_mod, d, resp.get("commands") or [], nas_id, default_port=port)
             if not ok:
                 last_error = err
         except Exception as e:
@@ -353,4 +522,16 @@ def start_pusher(server_mod, log: Optional[Callable] = None) -> None:
                 log("mesh push:", type(e).__name__, str(e)[:120])
             time.sleep(max(15.0, PUSH_INTERVAL_SEC))
 
+    def cmd_loop():
+        time.sleep(1.5)
+        while True:
+            try:
+                dests = load_destinations(getattr(server_mod, "CONFIG_DIR", "/data/config"))
+                if dests:
+                    poll_commands_once(server_mod, dests)
+            except Exception as e:
+                log("mesh commands:", type(e).__name__, str(e)[:120])
+            time.sleep(max(2.0, CMD_POLL_SEC))
+
     threading.Thread(target=loop, daemon=True, name="mesh-pusher").start()
+    threading.Thread(target=cmd_loop, daemon=True, name="mesh-cmd-poll").start()

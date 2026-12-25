@@ -1,20 +1,17 @@
-# Minimal Compose for Monitor NAS.
+# Store-ready Compose for Monitor NAS.
 # Host networking lets the panel scan the LAN and reach TrueNAS at https://127.0.0.1.
-# Never store passwords in this file.
 
 services:
   monitor-nas:
-    image: monitor-nas:local
-    build: .
-    container_name: monitor-nas
+    image: ghcr.io/nebriongames/monitor-nas:latest
+    container_name: nas-monitor-app
     network_mode: host
     restart: unless-stopped
     environment:
-      PORT: "9184"
-      TZ: UTC
+      PORT: "30085"
+      TZ: UTC  # e.g. America/Sao_Paulo
       ADMIN_USER: admin
-      # ADMIN_PASS: set in the environment, never in the repository
-      # ADMIN_PASSWORD remains accepted for backward compatibility
+      ADMIN_PASS: "password"
       PUID: "568"
       PGID: "568"
     volumes:

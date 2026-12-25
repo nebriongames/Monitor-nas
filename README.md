@@ -8,8 +8,28 @@ All mutable data lives in `/data`: `config/`, `plugins/`, `history/` and `telegr
 
 ## Docker
 
+```yaml
+services:
+  monitor-nas:
+    image: ghcr.io/nebriongames/monitor-nas:latest
+    container_name: nas-monitor-app
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      PORT: "30085"
+      TZ: UTC  # e.g. America/Sao_Paulo
+      ADMIN_USER: admin
+      ADMIN_PASS: "password"
+      PUID: "568"
+      PGID: "568"
+    volumes:
+      - ./data:/data
+      - /sys:/sys:ro
+      - /proc:/host/proc:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+```
+
 ```bash
-docker build -t monitor-nas:local .
 docker compose up -d
 ```
 
@@ -36,7 +56,7 @@ The default YAML only needs `PORT`, `TZ`, `ADMIN_USER`, `ADMIN_PASS`, `PUID`, `P
 
 ## Temperature and alerts
 
-CPU temperature is the average of the cores. The host stores one sample per minute and sends Telegram after **3 consecutive readings above 59 °C**. Telegram Bot Token, Chat ID(s), enable toggle and test message are configured in Settings and stored in `/data/telegram.json`. Cards show daily min/max and a version badge (`v1.4.1`).
+CPU temperature is the average of the cores. The host stores one sample per minute and sends Telegram after **3 consecutive readings above 59 °C**. Telegram Bot Token, Chat ID(s), enable toggle and test message are configured in Settings and stored in `/data/telegram.json`. Cards show daily min/max and a version badge (`v1.4.2`).
 
 NAS cards use 10 unified palettes (indexes 0–9): white/gray, rose/pink, red, orange/amber, lime, green, teal, blue, indigo and purple. A numbered NAS uses `(n - 1) % 10`. Every palette can be edited in Settings, with restore-to-defaults.
 

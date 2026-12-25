@@ -16,7 +16,12 @@ def test_dockerfile_and_compose_exist():
     compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
     assert "network_mode: host" in compose
     assert "DEFAULT_LANGUAGE" not in compose
+    assert "ghcr.io/nebriongames/monitor-nas:latest" in compose
+    assert "container_name: nas-monitor-app" in compose
+    assert 'PORT: "30085"' in compose
     assert "ADMIN_PASS" in compose or "ADMIN_PASSWORD" in compose
+    assert 'TZ: UTC' in compose
+    assert "America/Sao_Paulo" in compose
     assert "PUID:" in compose and "PGID:" in compose
     assert "ROLE:" not in compose
     assert "NODE_IP:" not in compose
@@ -75,7 +80,7 @@ def test_python_sources_compile():
 
 def test_truenas_catalog_files():
     app = (ROOT / "truenas" / "app.yaml").read_text(encoding="utf-8")
-    assert "1.4.1" in app
+    assert "1.4.2" in app
     assert "Self-hosted" in app or "self-hosted" in app.lower() or "panel" in app.lower()
     q = (ROOT / "truenas" / "questions.yaml").read_text(encoding="utf-8")
     assert "default_language" not in q

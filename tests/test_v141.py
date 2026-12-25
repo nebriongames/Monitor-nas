@@ -265,7 +265,7 @@ def test_ports_footer_i18n_single_line_keys():
     assert 'id="dvScheme"' in html
     assert "__monitorPluginCleanup" in html
     assert "monitor:plugin-unmount" in html
-    assert "v1.4.1" in html
+    assert "v1.4.2" in html
 
 
 def test_color_scheme_localized_names_for_all_palettes():
