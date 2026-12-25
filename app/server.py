@@ -43,13 +43,13 @@ DATA_DIR = os.path.abspath(os.environ.get("DATA_DIR", "/data"))
 CONFIG_DIR = os.path.join(DATA_DIR, "config")
 HISTORY_DIR = os.path.join(DATA_DIR, "history")
 # BSL-43: versão do sistema Monitor NAS (exibida no cabeçalho e no card do host)
-MONITOR_VERSION = os.environ.get("MONITOR_VERSION", "1.3.0")
+MONITOR_VERSION = os.environ.get("MONITOR_VERSION", "1.4.0")
 CONFIG_PATH = os.path.join(CONFIG_DIR, "config.json")
 LAST_SCAN_PATH = os.path.join(HISTORY_DIR, "last_scan.json")
 INDEX_PATH = os.path.join(APP_DIR, "index.html")
 AUTH_PATH = os.path.join(CONFIG_DIR, "auth.json")
 AUDIT_LOG_PATH = os.path.join(CONFIG_DIR, "auth_audit.log")
-TELEGRAM_PATH = os.path.join(CONFIG_DIR, "telegram.json")
+TELEGRAM_PATH = os.path.join(DATA_DIR, "telegram.json")
 TELEGRAM_STATE_PATH = os.path.join(CONFIG_DIR, "telegram_state.json")
 TEMP_DAILY_PATH = os.path.join(HISTORY_DIR, "temp_daily.json")
 CPU_TEMP_HISTORY_PATH = os.path.join(HISTORY_DIR, "cpu_temp_history.json")  # BSL-42: amostras de 1 em 1 min
@@ -147,6 +147,7 @@ DEFAULT_CONFIG = {
     "scan_interval_min": runtime_cfg.SCAN_INTERVAL_MIN_DEFAULT,
     "max_plugin_tabs": runtime_cfg.MAX_PLUGIN_TABS,
     "servers_per_row": runtime_cfg.SERVERS_PER_ROW_DEFAULT,
+    "devices_per_row": runtime_cfg.DEVICES_PER_ROW_DEFAULT,
     "plugins": [dict(x) for x in runtime_cfg.DEFAULT_PLUGINS],
     "monitored_devices": [],
     "push_destinations": [],
@@ -385,6 +386,7 @@ def load_config():
         out["scan_interval_min"] = runtime_cfg.SCAN_INTERVAL_MIN_DEFAULT
     out["max_plugin_tabs"] = runtime_cfg.MAX_PLUGIN_TABS
     out["servers_per_row"] = runtime_cfg.clamp_servers_per_row(cfg.get("servers_per_row"))
+    out["devices_per_row"] = runtime_cfg.clamp_devices_per_row(cfg.get("devices_per_row"))
     if "plugins" in cfg:
         out["plugins"] = runtime_cfg.sanitize_plugins(cfg.get("plugins"), fallback_env=False)
     else:
@@ -3065,22 +3067,130 @@ _tg_state = {}
 _tg_state_loaded = False
 
 
-def _load_telegram():
-    try:
-        st = os.stat(TELEGRAM_PATH)
-        with _tg_lock:
-            if _tg_cfg_cache["data"] is not None and _tg_cfg_cache["mtime"] == st.st_mtime:
-                return _tg_cfg_cache["data"]
-        with open(TELEGRAM_PATH, "r", encoding="utf-8") as f:
-            d = json.load(f)
-        if not isinstance(d, dict) or not d.get("bot_token") or not d.get("chat_id"):
-            return None
-        with _tg_lock:
-            _tg_cfg_cache["mtime"] = st.st_mtime
-            _tg_cfg_cache["data"] = d
-        return d
-    except Exception:
+def _telegram_file_candidates():
+    paths = [TELEGRAM_PATH, os.path.join(DATA_DIR, "telegram.json"), os.path.join(CONFIG_DIR, "telegram.json")]
+    out = []
+    seen = set()
+    for p in paths:
+        ap = os.path.abspath(p)
+        if ap not in seen:
+            seen.add(ap)
+            out.append(ap)
+    return out
+
+
+def _read_telegram_file():
+    for path in _telegram_file_candidates():
+        try:
+            st = os.stat(path)
+            with open(path, "r", encoding="utf-8") as f:
+                d = json.load(f)
+            if isinstance(d, dict):
+                return path, st.st_mtime, d
+        except Exception:
+            continue
+    return None, None, None
+
+
+def _load_telegram_raw():
+    path, mtime, d = _read_telegram_file()
+    if not isinstance(d, dict):
         return None
+    with _tg_lock:
+        if _tg_cfg_cache["data"] is not None and _tg_cfg_cache["mtime"] == mtime and _tg_cfg_cache.get("path") == path:
+            return dict(_tg_cfg_cache["data"])
+        _tg_cfg_cache["mtime"] = mtime
+        _tg_cfg_cache["path"] = path
+        _tg_cfg_cache["data"] = dict(d)
+    return dict(d)
+
+
+def _telegram_chat_ids(cfg):
+    raw = ""
+    if isinstance(cfg, dict):
+        raw = cfg.get("chat_ids") or cfg.get("chat_id") or ""
+    if isinstance(raw, (list, tuple)):
+        parts = [str(x).strip() for x in raw]
+    else:
+        parts = re.split(r"[,;\s]+", str(raw or ""))
+    out = []
+    seen = set()
+    for p in parts:
+        if not p or p in seen:
+            continue
+        seen.add(p)
+        out.append(p)
+    return out
+
+
+def _mask_token(token):
+    tok = str(token or "").strip()
+    if not tok:
+        return ""
+    if len(tok) <= 8:
+        return "••••••••"
+    return tok[:4] + "…" + tok[-3:]
+
+
+def _telegram_public():
+    d = _load_telegram_raw() or {}
+    token = str(d.get("bot_token") or "").strip()
+    chats = _telegram_chat_ids(d)
+    return {
+        "configured": bool(token and chats),
+        "enabled": bool(d.get("enabled", True)) if d else False,
+        "chat_id": ",".join(chats) if chats else None,
+        "chat_ids": chats,
+        "bot_token_configured": bool(token),
+        "bot_token_masked": _mask_token(token) if token else "",
+    }
+
+
+def _save_telegram(payload):
+    incoming = payload if isinstance(payload, dict) else {}
+    prev = _load_telegram_raw() or {}
+    token = str(incoming.get("bot_token") or incoming.get("token") or "").strip()
+    if not token or set(token) <= set("•*.…"):
+        token = str(prev.get("bot_token") or "").strip()
+    chat_raw = incoming.get("chat_ids") if "chat_ids" in incoming else incoming.get("chat_id")
+    if chat_raw in (None, "") and "chat_id" not in incoming and "chat_ids" not in incoming:
+        chats = _telegram_chat_ids(prev)
+    else:
+        chats = _telegram_chat_ids({"chat_id": chat_raw, "chat_ids": chat_raw})
+    enabled = incoming.get("enabled")
+    if enabled is None:
+        enabled = prev.get("enabled", True) if prev else True
+    data = {
+        "bot_token": token,
+        "chat_id": ",".join(chats),
+        "chat_ids": chats,
+        "enabled": bool(enabled),
+    }
+    os.makedirs(DATA_DIR, exist_ok=True)
+    path = os.path.join(DATA_DIR, "telegram.json")
+    tmp = path + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, path)
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
+    with _tg_lock:
+        _tg_cfg_cache["mtime"] = None
+        _tg_cfg_cache["data"] = None
+        _tg_cfg_cache["path"] = None
+    return data
+
+
+def _load_telegram():
+    d = _load_telegram_raw()
+    if not isinstance(d, dict) or not d.get("bot_token") or not _telegram_chat_ids(d):
+        return None
+    if d.get("enabled") is False:
+        return d
+    return d
 
 
 def _load_tg_state():
@@ -3113,20 +3223,27 @@ def _tg_send(text):
     if not cfg or not cfg.get("enabled", True):
         return False, "Telegram não configurado ou desativado."
     token = str(cfg.get("bot_token") or "").strip()
-    chat_id = str(cfg.get("chat_id") or "").strip()
-    if not token or not chat_id:
+    chats = _telegram_chat_ids(cfg)
+    if not token or not chats:
         return False, "Configuração do Telegram incompleta."
+    last_ok = False
+    last_info = "Falha de envio"
     try:
         import urllib.request
         url = "https://api.telegram.org/bot%s/sendMessage" % token
-        payload = json.dumps({"chat_id": chat_id, "text": str(text)[:3900], "parse_mode": "HTML",
-                              "disable_web_page_preview": True}).encode("utf-8")
-        req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"}, method="POST")
-        with urllib.request.urlopen(req, timeout=5) as resp:
-            body = json.loads(resp.read().decode("utf-8", "replace"))
-            if body.get("ok"):
-                return True, str((body.get("result") or {}).get("message_id") or "ok")
-            return False, "Resposta negativa da API do Telegram."
+        for chat_id in chats:
+            payload = json.dumps({"chat_id": chat_id, "text": str(text)[:3900], "parse_mode": "HTML",
+                                  "disable_web_page_preview": True}).encode("utf-8")
+            req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"}, method="POST")
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                body = json.loads(resp.read().decode("utf-8", "replace"))
+                if body.get("ok"):
+                    last_ok = True
+                    last_info = str((body.get("result") or {}).get("message_id") or "ok")
+                else:
+                    last_ok = False
+                    last_info = "Resposta negativa da API do Telegram."
+        return last_ok, last_info
     except Exception as e:
         # Nunca incluir URL/token no erro
         return False, "Falha de envio (%s)" % type(e).__name__
@@ -6539,7 +6656,9 @@ def build_state(authenticated=False):
     ded_order = sorted(ranges.keys(), key=ip_key)
     for h in st["hosts"]:
         ip = h["ip"]
-        h["alias"] = ha.get(ip) or None
+        srv_name = next((s.get("name") for s in (cfg.get("servers") or []) if isinstance(s, dict) and s.get("ip") == ip), None)
+        h["alias"] = ha.get(ip) or srv_name or None
+        h["server_name"] = srv_name or h["alias"]
         h["dedicated"] = ip in ranges
         h["range"] = ranges.get(ip)
         h["pinned"] = ded_order.index(ip) if ip in ranges else None
@@ -6568,6 +6687,8 @@ def build_state(authenticated=False):
                 p["source"] = "desconhecido"
             used.add(p["port"])
         spec_ports = ports_for_ip(cfg, ip) if ip in ranges else []
+        if ip in ranges:
+            h["ports_spec"] = next((s.get("ports") for s in (cfg.get("servers") or []) if s.get("ip") == ip), "")
         if ip in ranges and scanned and spec_ports:
             a, b = min(spec_ports), max(spec_ports)
             free = [p for p in spec_ports if p not in used]
@@ -6575,7 +6696,6 @@ def build_state(authenticated=False):
                          "used_count": len(spec_ports) - len(free), "free": free,
                          "used": sorted(p for p in used if p in set(spec_ports)),
                          "reliable": bool(h.get("online")) or ip == LOCAL_IP}
-            h["ports_spec"] = next((s.get("ports") for s in (cfg.get("servers") or []) if s.get("ip") == ip), "")
         else:
             h["free"] = None
 
@@ -6619,6 +6739,7 @@ def build_state(authenticated=False):
     st["scan_interval_min"] = runtime_cfg.clamp_scan_interval_min(cfg.get("scan_interval_min"))
     st["max_plugin_tabs"] = runtime_cfg.MAX_PLUGIN_TABS
     st["servers_per_row"] = runtime_cfg.clamp_servers_per_row(cfg.get("servers_per_row"))
+    st["devices_per_row"] = runtime_cfg.clamp_devices_per_row(cfg.get("devices_per_row"))
     st["servers"] = runtime_cfg.public_servers(cfg.get("servers") or []) if authenticated else []
     st["subnets_config"] = (cfg.get("subnets") or []) if authenticated else []
     st["subnets_effective"] = [str(n) for n in effective_subnets(cfg)]
@@ -7121,6 +7242,7 @@ def remote_record_push(body, remote_ip):
             "nas_id": nas_id, "nas_name": name, "site": site,
             "last_seen": now, "remote_ip": remote_ip,
             "first_seen": prev.get("first_seen") or now,
+            "nas_ip": _remote_clean_str(body.get("nas_ip") or body.get("local_ip") or (metrics.get("local_ip") if isinstance(metrics, dict) else "") or (metrics.get("ip") if isinstance(metrics, dict) else ""), 45) or prev.get("nas_ip") or "",
         }
         for k in ("last_reconnect_at", "last_reconnect_epoch", "reconnects"):
             if k in prev:
@@ -7203,6 +7325,8 @@ def remote_list(include_metrics=True):
                 "last_seen_brt": fmt(datetime.fromtimestamp(ls, TZ)) if ls else None,
                 "last_seen_epoch": ls or None,
                 "remote_ip": m.get("remote_ip"),
+                "nas_ip": m.get("nas_ip") or "",
+                "local_ip": m.get("nas_ip") or "",
                 "has_metrics": k in _remote_snaps,
                 "last_reconnect_at": m.get("last_reconnect_at"),
             }
@@ -8350,6 +8474,50 @@ class Handler(BaseHTTPRequestHandler):
             resp["commands"] = remote_dispatch_commands(resp.get("nas_id") or body.get("nas_id"))
         return self._send(code, resp)
 
+    def _remote_unregister(self, ip):
+        tok = _remote_load_token(create=True)
+        auth = (self.headers.get("Authorization") or "").strip()
+        given = ""
+        if auth[:7].lower() == "bearer ":
+            given = auth[7:].strip()
+        if not given:
+            given = (self.headers.get("X-Agent-Token") or "").strip()
+        if not tok or not given or not hmac.compare_digest(given.encode("utf-8"), tok.encode("utf-8")):
+            return self._send(401, {"ok": False, "error": "auth failed"})
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except Exception:
+            n = 0
+        if n <= 0:
+            return self._send(400, {"ok": False, "error": "Corpo vazio"})
+        if n > 16384:
+            return self._send(413, {"ok": False, "error": "Corpo muito grande"})
+        try:
+            body = json.loads(self.rfile.read(n).decode("utf-8"))
+        except Exception:
+            return self._send(400, {"ok": False, "error": "JSON inválido"})
+        if not isinstance(body, dict):
+            return self._send(400, {"ok": False, "error": "JSON inválido"})
+        nid = _remote_clean_str(body.get("nas_id") or body.get("id"), 40).lower()
+        name = _remote_clean_str(body.get("nas_name") or body.get("name"), 60)
+        nas_ip = _remote_clean_str(body.get("nas_ip") or body.get("local_ip") or body.get("ip"), 45)
+        removed = False
+        if nid:
+            removed = remote_delete(nid) or removed
+        if not removed and (name or nas_ip):
+            _remote_load_meta()
+            targets = []
+            with _remote_lock:
+                for k, m in list(_remote_meta.items()):
+                    same_name = name and str(m.get("nas_name") or "") == name
+                    same_ip = nas_ip and (str(m.get("nas_ip") or "") == nas_ip or str(m.get("remote_ip") or "") == nas_ip)
+                    if same_name or same_ip:
+                        targets.append(k)
+            for k in targets:
+                removed = remote_delete(k) or removed
+        log("remoto unregister de %s (%s): %s" % (nid or "-", ip, "removido" if removed else "não encontrado"))
+        return self._send(200, {"ok": True, "removed": bool(removed), "nas_id": nid})
+
 
     def _agent_peer_ip(self):
         # IP real do peer: se a conexão chegou por um proxy local (cloudflared/túnel em
@@ -8489,16 +8657,18 @@ class Handler(BaseHTTPRequestHandler):
                 "truenas_keys": truenas_public(cfg),
                 "local_truenas_configured": bool(((cfg.get("truenas_keys") or {}).get(LOCAL_IP) or {}).get("key")
                                                  or ((cfg.get("truenas_keys") or {}).get("127.0.0.1") or {}).get("key")),
-                "telegram": (lambda tg: {"configured": bool(tg), "enabled": bool(tg and tg.get("enabled", True)), "chat_id": tg.get("chat_id") if tg else None})(_load_telegram()),
+                "telegram": _telegram_public(),
                 "nas_colors": __import__("nas_colors").public_payload(cfg),
                 "scan_interval_min": runtime_cfg.clamp_scan_interval_min(cfg.get("scan_interval_min")),
                 "max_plugin_tabs": runtime_cfg.MAX_PLUGIN_TABS,
                 "servers_per_row": runtime_cfg.clamp_servers_per_row(cfg.get("servers_per_row")),
+                "devices_per_row": runtime_cfg.clamp_devices_per_row(cfg.get("devices_per_row")),
                 "plugins": runtime_cfg.sanitize_plugins(cfg.get("plugins"), fallback_env=False),
+                "account": {"username": (_list_users_public()[0]["username"] if _list_users_public() else "")},
                 "monitored_devices": runtime_cfg.sanitize_monitored_devices(cfg.get("monitored_devices")),
                 "incoming_agent_key": _remote_load_token(create=True),
                 "push_url": self._remote_push_url(),
-                "push_destinations": mesh.public_destinations(dests),
+                "push_destinations": mesh.public_destinations(dests, mesh.status_snapshot()),
                 "mesh_status": mesh.status_snapshot(),
             })
         if path == "/api/discover":
@@ -8645,6 +8815,8 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/api/remote/push":
             return self._remote_push(ip)
+        if path == "/api/remote/unregister":
+            return self._remote_unregister(ip)
         if path == "/api/remote/command-result":
             if not self._agent_token_valid():
                 return self._send(401, {"ok": False, "error": "Token de agente inválido ou ausente."})
@@ -8795,7 +8967,7 @@ class Handler(BaseHTTPRequestHandler):
             _audit("telegram_test", sess["username"], ip, "ok=%s" % ok)
             if not ok:
                 return self._send(502, {"ok": False, "error": info})
-            return self._send(200, {"ok": True, "message": "Mensagem de teste enviada ao grupo do Telegram."})
+            return self._send(200, {"ok": True, "message": "Test message sent to Telegram."})
 
         if path in ("/api/remote/command", "/api/remote/rescan"):
             _, sess = self._require_auth(check_csrf=True)
@@ -9141,6 +9313,21 @@ class Handler(BaseHTTPRequestHandler):
                         cfg["host_aliases"][target_ip] = label
                     else:
                         cfg["host_aliases"].pop(target_ip, None)
+                    servers = list(cfg.get("servers") or [])
+                    changed_srv = False
+                    for s in servers:
+                        if isinstance(s, dict) and s.get("ip") == target_ip:
+                            if label:
+                                s["name"] = label
+                            changed_srv = True
+                    if changed_srv:
+                        cfg["servers"] = servers
+                    elif label and target_ip == LOCAL_IP:
+                        servers, _ = _ensure_local_server(servers)
+                        for s in servers:
+                            if s.get("ip") == target_ip:
+                                s["name"] = label
+                        _apply_servers_to_cfg(cfg, servers)
                     save_config(cfg)
                     _audit("alias_update", sess["username"], ip, "ip=%s" % target_ip)
                 elif kind == "port":
@@ -9161,6 +9348,23 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     return self._send(400, {"ok": False, "error": "kind inválido"})
             return self._send(200, {"ok": True})
+
+        if path == "/api/account":
+            _, sess = self._require_auth(check_csrf=True)
+            if not sess:
+                return
+            b = self._json_body() or {}
+            err = _update_account(
+                current_username=sess.get("username"),
+                new_username=b.get("username"),
+                current_password=b.get("current_password") or b.get("password"),
+                new_password=b.get("new_password"),
+            )
+            if err:
+                return self._send(400, {"ok": False, "error": err})
+            _audit("account_update", sess["username"], ip)
+            users = _list_users_public()
+            return self._send(200, {"ok": True, "username": (users[0]["username"] if users else sess.get("username"))})
 
         if path == "/api/config":
             _, sess = self._require_auth(check_csrf=True)
@@ -9274,6 +9478,8 @@ class Handler(BaseHTTPRequestHandler):
                 cfg["max_plugin_tabs"] = runtime_cfg.MAX_PLUGIN_TABS
                 if "servers_per_row" in b:
                     cfg["servers_per_row"] = runtime_cfg.clamp_servers_per_row(b.get("servers_per_row"))
+                if "devices_per_row" in b:
+                    cfg["devices_per_row"] = runtime_cfg.clamp_devices_per_row(b.get("devices_per_row"))
                 if "plugins" in b:
                     plugins = runtime_cfg.sanitize_plugins(b.get("plugins"), fallback_env=False)
                     if len(b.get("plugins") or []) > runtime_cfg.MAX_PLUGIN_TABS:
@@ -9281,21 +9487,42 @@ class Handler(BaseHTTPRequestHandler):
                     cfg["plugins"] = plugins
                 if "monitored_devices" in b:
                     cfg["monitored_devices"] = runtime_cfg.sanitize_monitored_devices(b.get("monitored_devices"))
+                removed_dests = []
                 if "push_destinations" in b:
                     import mesh
                     incoming = b.get("push_destinations") or []
-                    existing = {d.get("id"): d for d in mesh.load_destinations(CONFIG_DIR)}
+                    existing_list = mesh.load_destinations(CONFIG_DIR)
+                    existing = {d.get("id"): d for d in existing_list}
+                    existing_by_url = {runtime_cfg.display_mesh_url(d.get("url") or "").lower(): d for d in existing_list}
                     merged = []
                     if isinstance(incoming, list):
                         for item in incoming:
                             if not isinstance(item, dict):
                                 continue
                             rec = dict(item)
-                            if not rec.get("agent_key") and rec.get("id") in existing:
-                                rec["agent_key"] = existing[rec["id"]].get("agent_key")
+                            if not rec.get("agent_key"):
+                                prev = existing.get(rec.get("id")) or existing_by_url.get(runtime_cfg.display_mesh_url(rec.get("url") or "").lower())
+                                if prev:
+                                    rec["agent_key"] = prev.get("agent_key")
+                                    rec["id"] = rec.get("id") or prev.get("id")
                             merged.append(rec)
                     dests = mesh.save_destinations(CONFIG_DIR, merged)
                     cfg["push_destinations"] = dests
+                    keep_ids = {d.get("id") for d in dests}
+                    keep_urls = {runtime_cfg.display_mesh_url(d.get("url") or "").lower() for d in dests}
+                    for old in existing_list:
+                        oid = old.get("id")
+                        ourl = runtime_cfg.display_mesh_url(old.get("url") or "").lower()
+                        if oid not in keep_ids and ourl not in keep_urls:
+                            removed_dests.append(old)
+                if isinstance(b.get("telegram"), dict):
+                    _save_telegram(b.get("telegram"))
+                elif any(k in b for k in ("telegram_token", "telegram_chat_id", "telegram_enabled", "bot_token", "chat_id")):
+                    _save_telegram({
+                        "bot_token": b.get("telegram_token") or b.get("bot_token"),
+                        "chat_id": b.get("telegram_chat_id") or b.get("chat_id"),
+                        "enabled": b.get("telegram_enabled") if "telegram_enabled" in b else b.get("enabled", True),
+                    })
                 save_config(cfg)
             _audit("config_update", sess["username"], ip)
             try:
@@ -9305,6 +9532,17 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 pass
             import mesh
+            if removed_dests:
+                try:
+                    mesh.unregister_destinations(__import__(__name__), removed_dests, timeout=3.0)
+                except Exception as e:
+                    log("mesh unregister:", type(e).__name__, str(e)[:120])
+            if "push_destinations" in b:
+                try:
+                    mesh.push_once(__import__(__name__), mesh.load_destinations(CONFIG_DIR))
+                except Exception as e:
+                    log("mesh push imediato:", type(e).__name__, str(e)[:120])
+            dests_pub = mesh.public_destinations(mesh.load_destinations(CONFIG_DIR), mesh.status_snapshot())
             return self._send(200, {"ok": True, "subnets": cfg["subnets"], "extra_ports": cfg["extra_ports"],
                                     "ip_ranges": cfg["ip_ranges"], "servers": runtime_cfg.public_servers(cfg.get("servers") or []),
                                     "truenas_keys": truenas_public(cfg),
@@ -9312,8 +9550,11 @@ class Handler(BaseHTTPRequestHandler):
                                     "scan_interval_min": cfg.get("scan_interval_min"),
                                     "max_plugin_tabs": runtime_cfg.MAX_PLUGIN_TABS,
                                     "servers_per_row": cfg.get("servers_per_row"),
+                                    "devices_per_row": cfg.get("devices_per_row"),
                                     "plugins": cfg.get("plugins"),
-                                    "push_destinations": mesh.public_destinations(mesh.load_destinations(CONFIG_DIR))})
+                                    "telegram": _telegram_public(),
+                                    "mesh_status": mesh.status_snapshot(),
+                                    "push_destinations": dests_pub})
         return self._send(404, {"ok": False, "error": "não encontrado"})
 
 
@@ -10073,6 +10314,8 @@ def _import_config_payload(incoming):
         cfg["max_plugin_tabs"] = runtime_cfg.MAX_PLUGIN_TABS
         if "servers_per_row" in incoming:
             cfg["servers_per_row"] = runtime_cfg.clamp_servers_per_row(incoming.get("servers_per_row"))
+        if "devices_per_row" in incoming:
+            cfg["devices_per_row"] = runtime_cfg.clamp_devices_per_row(incoming.get("devices_per_row"))
         if "plugins" in incoming:
             cfg["plugins"] = runtime_cfg.sanitize_plugins(incoming.get("plugins"), fallback_env=False)
         if "monitored_devices" in incoming:
@@ -10093,12 +10336,85 @@ def _import_config_payload(incoming):
         return load_config()
 
 
+def _env_admin_password():
+    return (os.environ.get("ADMIN_PASS") or os.environ.get("ADMIN_PASSWORD") or "")
+
+
+def _sync_admin_from_env():
+    """If ADMIN_PASS / ADMIN_PASSWORD is set, refresh the stored hash (and ADMIN_USER)."""
+    pwd = _env_admin_password()
+    user_env = (os.environ.get("ADMIN_USER") or "").strip()
+    if not pwd and not user_env:
+        return
+    auth = _load_auth()
+    if not auth:
+        return
+    users = dict(auth.get("users") or {})
+    if not users:
+        return
+    current_key = next(iter(users.keys()))
+    rec = dict(users.get(current_key) or {})
+    changed = False
+    if user_env and runtime_cfg.valid_username(user_env) and user_env != current_key:
+        rec["username"] = user_env
+        users = {user_env: rec}
+        current_key = user_env
+        changed = True
+    if pwd:
+        if not _verify_password(rec, pwd):
+            hashed = _hash_password(pwd)
+            hashed["role"] = rec.get("role") or "admin"
+            hashed["username"] = rec.get("username") or current_key
+            users[current_key] = hashed
+            changed = True
+    if changed:
+        auth["users"] = users
+        _save_auth(auth)
+        log("auth: credenciais sincronizadas a partir de ADMIN_USER/ADMIN_PASS")
+
+
+def _update_account(current_username, new_username=None, current_password=None, new_password=None):
+    auth = _load_auth()
+    if not auth:
+        return "Autenticação não configurada."
+    users = dict(auth.get("users") or {})
+    match = None
+    rec = None
+    for existing, item in users.items():
+        if str(existing).strip().lower() == str(current_username or "").strip().lower() and isinstance(item, dict):
+            match = existing
+            rec = dict(item)
+            break
+    if not match or rec is None:
+        return "Usuário não encontrado."
+    if not isinstance(current_password, str) or not _verify_password(rec, current_password):
+        return "Senha atual incorreta."
+    target_name = match
+    if new_username not in (None, ""):
+        uname = runtime_cfg.valid_username(new_username)
+        if not uname:
+            return "Usuário inválido. Use 1–40 caracteres (letras, números, ponto, hífen ou underline)."
+        target_name = uname
+    if new_password not in (None, ""):
+        if not isinstance(new_password, str) or len(new_password) < 8:
+            return "A senha deve ter pelo menos 8 caracteres."
+        rec = _hash_password(new_password)
+        rec["role"] = "admin"
+    rec["username"] = target_name
+    users.pop(match, None)
+    users[target_name] = rec
+    auth["users"] = users
+    _save_auth(auth)
+    return None
+
+
 def _ensure_auth_file():
-    """Cria auth.json no primeiro boot a partir de ADMIN_USER / ADMIN_PASSWORD (ou senha gerada)."""
+    """Cria auth.json no primeiro boot a partir de ADMIN_USER / ADMIN_PASS (ou senha gerada)."""
     if os.path.exists(AUTH_PATH):
+        _sync_admin_from_env()
         return
     user = (os.environ.get("ADMIN_USER") or "admin").strip() or "admin"
-    pwd = os.environ.get("ADMIN_PASSWORD") or ""
+    pwd = _env_admin_password()
     generated = False
     if not pwd:
         pwd = secrets.token_urlsafe(12)
@@ -10118,10 +10434,10 @@ def _ensure_auth_file():
         json.dump(data, f, ensure_ascii=False, indent=2)
     os.replace(tmp, AUTH_PATH)
     if generated:
-        log("auth: usuário inicial '%s' criado; defina ADMIN_PASSWORD ou consulte o log do container" % user)
+        log("auth: usuário inicial '%s' criado; defina ADMIN_PASS ou consulte o log do container" % user)
         log("auth: senha inicial gerada (altere após o primeiro acesso): %s" % pwd)
     else:
-        log("auth: usuário inicial '%s' criado a partir de ADMIN_USER/ADMIN_PASSWORD" % user)
+        log("auth: usuário inicial '%s' criado a partir de ADMIN_USER/ADMIN_PASS" % user)
 
 
 def main():
@@ -10145,6 +10461,7 @@ def main():
     load_last_scan()
     try:
         _ensure_auth_file()
+        _sync_admin_from_env()
     except Exception as e:
         log("auth bootstrap:", repr(e))
     if not _load_auth():

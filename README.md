@@ -4,7 +4,7 @@ Self-hosted monitoring panel for Docker and TrueNAS. Each install is a full host
 
 Default UI language is **English** (`en`). Portuguese (`pt-BR`) and Spanish (`es`) are also available.
 
-All mutable data lives in `/data`: `config/`, `plugins/` and `history/`.
+All mutable data lives in `/data`: `config/`, `plugins/`, `history/` and `telegram.json`.
 
 ## Docker
 
@@ -15,15 +15,15 @@ docker compose up -d
 
 `network_mode: host` lets the panel scan the LAN and reach TrueNAS at `https://127.0.0.1`. Mount `/sys:/sys:ro` to read sensors, disks and interfaces.
 
-On first boot the panel detects the host LAN IP, registers this machine as **Server** with no ports yet, and creates a single user from `ADMIN_USER` / `ADMIN_PASSWORD`. If the password is omitted, an initial password is written to the container log.
+On first boot the panel detects the host LAN IP, registers this machine as **Server** with no ports yet, and creates a single user from `ADMIN_USER` / `ADMIN_PASS`. `ADMIN_PASSWORD` is still accepted. If the password is omitted, an initial password is written to the container log. Changing `ADMIN_PASS` and restarting updates the login immediately; username and password can still be changed in Settings.
 
-Add servers one by one in **Settings** (name, IP, and **Ports / Ranges** such as `9700-9799, 11500, 10450, 21000-21010`). Device discovery also lives in Settings.
+Add servers one by one in **Settings** (name, IP, and **Ports** such as `9700-9799, 11500, 10450, 21000-21010`). Device discovery also lives in Settings.
 
-Automatic checks default to every **1** minute (minimum 1, maximum 120). The main grid can show **1**, **2** or **3** servers per row.
+Automatic checks default to every **1** minute (minimum 1, maximum 120). The main grid can show **1**, **2** or **3** servers per row and **1** to **6** network devices per row.
 
 ## Mesh push
 
-Every server generates an **Incoming Agent Key**. In **Settings → Send this server's data to…**, add a destination URL or IP plus the Agent Key copied from the destination. A background pusher sends this server's metrics on the LAN or over HTTPS / Cloudflare Tunnel. The receiving panel adds the remote server card automatically.
+Every server generates an **Incoming Agent Key**. In **Settings → Send this server's data to…**, add a destination as IP, IP:port, domain, WireGuard IP or full URL, plus the Agent Key copied from the destination. `/api/remote/push` is appended automatically. Saving a destination pushes immediately so the peer card appears without a restart. Removing a destination unregisters the peer on the other side.
 
 ## TrueNAS
 
@@ -32,19 +32,19 @@ Every server generates an **Incoming Agent Key**. In **Settings → Send this se
 3. Optional **Local TrueNAS API Key** in Settings connects to `https://127.0.0.1` for ZFS health, the TrueNAS app list, and local reboot/upgrade. Create the key in **Credentials → API Keys** (or **My API Keys**).
 4. TrueNAS 26 removed REST `/api/v2.0`. The client tries WebSocket JSON-RPC at `/api/current` (`auth.login_with_api_key`) and falls back to REST on older releases. `TRUENAS_VERIFY_SSL` stays internal with default `false` and is only applied when set explicitly, which accepts a local self-signed certificate.
 
-The default YAML only needs `PORT`, `DEFAULT_LANGUAGE`, `TZ`, `ADMIN_USER`, `ADMIN_PASSWORD`, `PUID`, `PGID`, host networking and the volumes (`/data`, `/sys:ro`, `/proc:/host/proc:ro`, `/var/run/docker.sock:ro`). Internal defaults cover `/data`, auto LAN IP, server name `Server` and `https://127.0.0.1`. Legacy variables such as `ROLE`, `MODE`, `NODE_IP` and `DATA_DIR` are still honoured if you set them.
+The default YAML only needs `PORT`, `TZ`, `ADMIN_USER`, `ADMIN_PASS`, `PUID`, `PGID`, host networking and the volumes (`/data`, `/sys:ro`, `/proc:/host/proc:ro`, `/var/run/docker.sock:ro`). Internal defaults cover `/data`, auto LAN IP, server name `Server`, language `en` and `https://127.0.0.1`. Legacy variables such as `ROLE`, `MODE`, `NODE_IP`, `DATA_DIR`, `DEFAULT_LANGUAGE` and `ADMIN_PASSWORD` are still honoured if you set them.
 
 ## Temperature and alerts
 
-CPU temperature is the average of the cores. The host stores one sample per minute and sends Telegram after **3 consecutive readings above 59 °C**. Cards show daily min/max and a version badge (`v1.3.0`).
+CPU temperature is the average of the cores. The host stores one sample per minute and sends Telegram after **3 consecutive readings above 59 °C**. Telegram Bot Token, Chat ID(s), enable toggle and test message are configured in Settings and stored in `/data/telegram.json`. Cards show daily min/max and a version badge (`v1.4.0`).
 
-NAS cards use 10 unified palettes in rainbow order (indexes 0–9): red, orange, amber, lime, green, teal, blue, indigo, purple, and gray with white. A numbered NAS uses `(n - 1) % 10`. Every palette can be edited in Settings, with restore-to-defaults.
+NAS cards use 10 unified palettes (indexes 0–9): white/gray, rose/pink, red, orange/amber, lime, green, teal, blue, indigo and purple. A numbered NAS uses `(n - 1) % 10`. Every palette can be edited in Settings, with restore-to-defaults.
 
 ## Plugins and language
 
 Plugins are Title + File pairs loaded from `/data/plugins/`. Accepted files: a self-contained `.html`, or `.py` plus an optional sibling `.html`. At most **5** plugins can be registered. On first boot the panel writes `/data/plugins/README.md` if it does not exist. See [docs/PLUGINS.md](docs/PLUGINS.md).
 
-The interface includes `en`, `pt-BR` and `es`. `DEFAULT_LANGUAGE` sets the default (`en`). The PDF diagnostics report follows the language currently selected in the UI.
+The interface includes `en`, `pt-BR` and `es`. The internal default is `en`. `DEFAULT_LANGUAGE` is still honoured if you set it. The PDF diagnostics report follows the language currently selected in the UI.
 
 Settings can export and import `config.json` (without `auth.json` / `telegram.json` credentials).
 

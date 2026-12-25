@@ -23,7 +23,7 @@ header{
 }
 .wrap{max-width:1860px;margin:0 auto;padding:14px 24px}
 @media (max-width:600px){.wrap{padding-left:14px;padding-right:14px}}
-.top{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
+.top{display:grid;grid-template-columns:minmax(220px,1fr) auto minmax(220px,1fr);gap:14px;align-items:center}
 .brand{display:flex;align-items:center;gap:12px;min-width:200px;flex:0 0 auto}
 .brand-txt,.title-row,h1{overflow:visible}
 .brand .logo{
@@ -39,7 +39,10 @@ h1{font-size:19px;font-weight:700;letter-spacing:-.01em;margin:0;line-height:1.2
 }
 .sub{color:var(--mut);font-size:12px;margin-top:3px;line-height:1.35}
 .sub:empty{display:none}
-.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.actions{display:flex;gap:8px;flex-wrap:nowrap;align-items:center;justify-content:flex-end;justify-self:end}
+.actions button,.user-group,.lang-switch{white-space:nowrap;flex:0 0 auto}
+.user-group{display:inline-flex;align-items:center;gap:8px}
+@media (max-width:1280px){.actions{flex-wrap:wrap}}
 .vsep{width:1px;height:22px;background:var(--line2);margin:0 2px}
 .user-pill{
   display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:999px;
@@ -101,8 +104,15 @@ textarea{min-height:92px;resize:vertical;font-family:ui-monospace,SFMono-Regular
 #gridDed.cols-1,#gridRemote.cols-1{grid-template-columns:1fr}
 #gridDed.cols-2,#gridRemote.cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
 #gridDed.cols-3,#gridRemote.cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}
-@media (max-width:1100px){#gridDed.cols-3,#gridRemote.cols-3{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:700px){#gridDed,#gridRemote,#gridDed.cols-2,#gridRemote.cols-2,#gridDed.cols-3,#gridRemote.cols-3{grid-template-columns:1fr}}
+#grid.cols-1{grid-template-columns:1fr}
+#grid.cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+#grid.cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+#grid.cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+#grid.cols-5{grid-template-columns:repeat(5,minmax(0,1fr))}
+#grid.cols-6{grid-template-columns:repeat(6,minmax(0,1fr))}
+@media (max-width:1400px){#grid.cols-5,#grid.cols-6{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:1100px){#gridDed.cols-3,#gridRemote.cols-3,#grid.cols-4,#grid.cols-5,#grid.cols-6{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:700px){#grid,#gridDed,#gridRemote,#grid.cols-2,#grid.cols-3,#grid.cols-4,#grid.cols-5,#grid.cols-6,#gridDed.cols-2,#gridRemote.cols-2,#gridDed.cols-3,#gridRemote.cols-3{grid-template-columns:1fr}}
 .sys-toggle{display:flex;justify-content:flex-end;padding:6px 12px 9px;border-top:1px dashed rgba(148,163,184,.14)}
 .sys-toggle button{font-size:11px;padding:3px 10px;border-radius:999px;border:1px solid rgba(148,163,184,.22);background:rgba(15,23,42,.35);color:#8fa3c4;cursor:pointer;transition:all .15s}
 .sys-toggle button:hover{color:#dbe7fb;border-color:rgba(96,165,250,.45);background:rgba(30,58,138,.25)}
@@ -151,6 +161,14 @@ tr.sys-row td{opacity:.72}
 .dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto;display:inline-block}
 .dot.on{background:var(--ok);box-shadow:0 0 8px rgba(34,197,94,.75)}
 .dot.off{background:#475569}
+.card.dev-card .dot{width:12px;height:12px}
+.card.dev-card .dot.on{background:#22c55e;box-shadow:0 0 10px rgba(34,197,94,.9)}
+.card.dev-card .dot.off{background:#ef4444;box-shadow:0 0 8px rgba(239,68,68,.7)}
+.srv-ip{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;color:#cbd5e1;white-space:nowrap}
+.ports-foot{padding:8px 14px 10px;border-top:1px solid rgba(148,163,184,.12);font-size:12px;color:#cbd5e1;font-variant-numeric:tabular-nums}
+.card.dev-card.pal{border-color:color-mix(in srgb,var(--nc) 34%,var(--line));box-shadow:0 6px 20px rgba(0,0,0,.22),0 0 0 1px color-mix(in srgb,var(--nc) 18%,transparent)}
+.card.dev-card.pal .ch{background:linear-gradient(180deg,color-mix(in srgb,var(--nc) 12%,transparent),transparent)}
+button.unmon{font-size:11px;padding:3px 8px}
 .fin-badge{
   font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;flex:0 0 auto;
   background:#172542;border:1px solid #2b4270;color:#93c5fd;font-variant-numeric:tabular-nums;
@@ -452,7 +470,9 @@ dialog::backdrop{background:rgba(3,7,18,.72);backdrop-filter:blur(4px)}
   inset:auto 18px 18px auto; margin:0;
 }
 #toast.show,#toast:popover-open{opacity:1;transform:translateY(0)}
-.srv-edit .r,.push-edit .r{display:grid;grid-template-columns:1fr 1fr 1.4fr auto auto;gap:8px;align-items:center;margin:6px 0}
+.srv-edit .r{display:grid;grid-template-columns:1fr 1fr 1.4fr auto;gap:8px;align-items:center;margin:6px 0}
+.push-edit .r{display:grid;grid-template-columns:1.4fr 1fr auto;gap:8px;align-items:center;margin:6px 0}
+.push-edit .r .meta{grid-column:1 / -1;margin:0}
 .plugin-limit{color:#fbbf24;font-size:12.5px;margin-top:6px}
 .spin{display:inline-block;width:12px;height:12px;border:2px solid #fff5;border-top-color:#fff;border-radius:50%;animation:s .8s linear infinite;vertical-align:-2px;margin-right:4px}
 @keyframes s{to{transform:rotate(360deg)}}
@@ -468,7 +488,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:20px 0 24px}
 
 /* ===== Center tab switcher (Servers and Network | plugins) — signed-in only ===== */
 header .top{position:relative}
-.top-center{min-width:0;max-width:min(760px,100%);flex:1 1 auto}
+.top-center{min-width:0;max-width:min(760px,100%);justify-self:center;display:flex;justify-content:center}
 .view-switch{
   position:static;
   display:inline-flex;gap:3px;padding:4px;border-radius:999px;
@@ -500,24 +520,24 @@ header .top{position:relative}
   .view-switch{position:static;transform:none;order:3;margin:2px auto 0}
 }
 @media (max-width:980px){
-  .top{flex-direction:column;align-items:stretch}
+  .top{grid-template-columns:1fr;justify-items:stretch}
   .brand{width:100%}
-  .actions{width:100%;justify-content:flex-start}
-  .top-center{width:100%;max-width:100%;order:3}
+  .actions{width:100%;justify-content:flex-start;justify-self:stretch}
+  .top-center{width:100%;max-width:100%;order:3;justify-self:center}
 }
 
 /* estilos de plugins são injetados em tempo de execução */
-/* Paletas em ordem do arco-íris + cinza com branco */
-.nas-style-0 { background-color: #241111; border-top: 4px solid #ef4444; } .title-0 { color: #ef4444; } .fill-0 { background: #ef4444; }
-.nas-style-1 { background-color: #26150e; border-top: 4px solid #fb923c; } .title-1 { color: #fb923c; } .fill-1 { background: #fb923c; }
-.nas-style-2 { background-color: #241a11; border-top: 4px solid #f59e0b; } .title-2 { color: #f59e0b; } .fill-2 { background: #f59e0b; }
-.nas-style-3 { background-color: #18210f; border-top: 4px solid #a3e635; } .title-3 { color: #a3e635; } .fill-3 { background: #a3e635; }
-.nas-style-4 { background-color: #0d1f1a; border-top: 4px solid #4ade80; } .title-4 { color: #4ade80; } .fill-4 { background: #4ade80; }
-.nas-style-5 { background-color: #0d2022; border-top: 4px solid #14b8a6; } .title-5 { color: #14b8a6; } .fill-5 { background: #14b8a6; }
-.nas-style-6 { background-color: #111a2e; border-top: 4px solid #38bdf8; } .title-6 { color: #38bdf8; } .fill-6 { background: #38bdf8; }
-.nas-style-7 { background-color: #12142b; border-top: 4px solid #6366f1; } .title-7 { color: #6366f1; } .fill-7 { background: #6366f1; }
-.nas-style-8 { background-color: #17112e; border-top: 4px solid #a855f7; } .title-8 { color: #a855f7; } .fill-8 { background: #a855f7; }
-.nas-style-9 { background-color: #1a1d24; border-top: 4px solid #f3f4f6; } .title-9 { color: #f3f4f6; } .fill-9 { background: #f3f4f6; }
+/* Paletas 0–9: branco/cinza, rosa, vermelho e o restante bem espaçado */
+.nas-style-0 { background-color: #1a1d24; border-top: 4px solid #f3f4f6; } .title-0 { color: #f3f4f6; } .fill-0 { background: #f3f4f6; }
+.nas-style-1 { background-color: #2a1220; border-top: 4px solid #fb7185; } .title-1 { color: #fb7185; } .fill-1 { background: #fb7185; }
+.nas-style-2 { background-color: #241111; border-top: 4px solid #ef4444; } .title-2 { color: #ef4444; } .fill-2 { background: #ef4444; }
+.nas-style-3 { background-color: #26180e; border-top: 4px solid #fb923c; } .title-3 { color: #fb923c; } .fill-3 { background: #fb923c; }
+.nas-style-4 { background-color: #18210f; border-top: 4px solid #a3e635; } .title-4 { color: #a3e635; } .fill-4 { background: #a3e635; }
+.nas-style-5 { background-color: #0d1f1a; border-top: 4px solid #4ade80; } .title-5 { color: #4ade80; } .fill-5 { background: #4ade80; }
+.nas-style-6 { background-color: #0d2022; border-top: 4px solid #14b8a6; } .title-6 { color: #14b8a6; } .fill-6 { background: #14b8a6; }
+.nas-style-7 { background-color: #111a2e; border-top: 4px solid #38bdf8; } .title-7 { color: #38bdf8; } .fill-7 { background: #38bdf8; }
+.nas-style-8 { background-color: #12142b; border-top: 4px solid #6366f1; } .title-8 { color: #6366f1; } .fill-8 { background: #6366f1; }
+.nas-style-9 { background-color: #17112e; border-top: 4px solid #a855f7; } .title-9 { color: #a855f7; } .fill-9 { background: #a855f7; }
 /* NAS cards on Servers and Network use the same 10 palettes */
 #monitorView .card.nas-col,#gridDed .card.nas-col,#gridRemote .card.nas-col{background-color:var(--nbg);background-image:none;border-top:4px solid var(--nc);border-color:color-mix(in srgb,var(--nc) 28%,var(--line))}
 #gridDed .card.nas-col .ch,#gridRemote .card.nas-col .ch{background:linear-gradient(180deg,color-mix(in srgb,var(--nc) 11%,transparent),transparent)}
@@ -573,7 +593,7 @@ body > dialog{z-index:100}
       <div class="brand-txt">
         <div class="title-row">
           <h1>Monitor NAS</h1>
-          <span class="ver-pill" id="monVer" title="Monitor NAS version">v1.3.0</span>
+          <span class="ver-pill" id="monVer" title="Monitor NAS version">v1.4.0</span>
           <span class="ro-pill" id="roPill" data-i18n="nav.readonly">Somente leitura</span>
         </div>
         <div class="sub" id="sub">Carregando…</div>
@@ -591,7 +611,7 @@ body > dialog{z-index:100}
   </div>
 </div></div>
     <div class="actions">
-      <button id="btnPdf" class="hidden" title="Gera um relatório PDF com o diagnóstico de todos os NAS">
+      <button id="btnPdf" class="hidden" data-i18n-title="home.pdfTitle" title="Generate a PDF diagnostic report for every NAS">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8M8 17h5"/></svg>
         <span data-i18n="nav.pdf">Diagnóstico PDF</span>
         <span class="pdf-age" id="pdfAge"></span>
@@ -620,8 +640,8 @@ body > dialog{z-index:100}
 
 <main class="wrap">
   <div class="prog show" id="prog">
-    <div class="ph"><div class="pt" id="pgTitle"><span class="spin"></span>Carregando dados do monitor…</div><div class="pp" id="pgPct"></div></div>
-    <div class="pd" id="pgDetail">Conectando ao servidor do Monitor NAS…</div>
+    <div class="ph"><div class="pt" id="pgTitle"><span class="spin"></span><span data-i18n="home.loadingData">Loading monitor data…</span></div><div class="pp" id="pgPct"></div></div>
+    <div class="pd" id="pgDetail" data-i18n="home.connecting">Connecting to the Monitor NAS server…</div>
     <div class="bar indet" id="pgBarWrap"><i id="pgBar"></i></div>
     <div class="pf"><span id="pgSteps"></span><span id="pgTime"></span></div>
   </div>
@@ -630,12 +650,12 @@ body > dialog{z-index:100}
     <div class="stat s-hosts"><div class="k" data-i18n="stats.hosts">Dispositivos ativos</div><div class="v" id="sHosts">–</div></div>
     <div class="stat s-ports"><div class="k" data-i18n="stats.ports">Portas abertas</div><div class="v" id="sPorts">–</div></div>
     <div class="stat s-last"><div class="k" data-i18n="stats.last">Última verificação</div><div class="v sm" id="sLast">–</div></div>
-    <div class="stat s-next"><div class="k">Próxima verificação (1 h)</div><div class="v sm" id="sNext">–</div></div>
+    <div class="stat s-next"><div class="k" data-i18n="stats.next">Next check</div><div class="v sm" id="sNext">–</div></div>
   </div>
 
-  <div class="sect" id="sectDed"><span data-i18n="home.dedicated">Servidores com faixa dedicada</span><button type="button" class="inact-toggle hidden" id="inactToggle" aria-expanded="false"></button></div>
+  <div class="sect" id="sectDed"><span data-i18n="home.dedicated">Monitored Servers</span><button type="button" class="inact-toggle hidden" id="inactToggle" aria-expanded="false"></button></div>
   <div class="grid" id="gridDed"></div>
-  <div class="sect hidden" id="sectRemote"><span>NAS remotos (fora da rede)</span></div>
+  <div class="sect hidden" id="sectRemote"><span data-i18n="home.remoteSection">Remote NAS</span></div>
   <div class="grid hidden" id="gridRemote"></div>
   <div class="sect" id="sectOther" data-i18n="home.others">Outros dispositivos da rede</div>
   <div class="grid" id="grid"></div>
@@ -650,7 +670,7 @@ body > dialog{z-index:100}
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
       <span data-i18n="login.title">Acesso administrativo</span>
     </h3>
-    <div class="meta">Entre para liberar escaneamento manual, configurações, edições e relatório de diagnóstico.</div>
+    <div class="meta" data-i18n="login.hint">Sign in to unlock manual scans, settings, edits and the diagnostic report.</div>
     <div class="login-err" id="loginErr"></div>
     <label for="inUser" data-i18n="login.user">Usuário</label>
     <input type="text" id="inUser" name="username" autocomplete="username" maxlength="40" required>
@@ -671,8 +691,8 @@ body > dialog{z-index:100}
 <dialog id="dlgReboot"><div class="dlg">
   <h3 data-i18n="reboot.title">🔄 Reiniciar NAS</h3>
   <div class="rb-target" id="rbTarget"></div>
-  <div class="rb-warn">⚠ Todos os serviços deste NAS ficarão offline durante o reinício.</div>
-  <div class="meta">O comando é enviado pela API do TrueNAS deste servidor. Confirme apenas se tiver certeza.</div>
+  <div class="rb-warn" data-i18n="reboot.warn">⚠ All services on this NAS will go offline during the reboot.</div>
+  <div class="meta" data-i18n="reboot.hint">The command is sent through this server's TrueNAS API. Confirm only if you are sure.</div>
   <div class="login-err" id="rbErr"></div>
   <div class="row"><button type="button" id="rbCancel" data-i18n="common.cancel">Cancelar</button><button type="button" class="danger" id="rbOk" data-i18n="reboot.confirm">Confirmar reinício</button></div>
 </div></dialog>
@@ -695,16 +715,16 @@ body > dialog{z-index:100}
 </div></dialog>
 
 <dialog id="dlgAlias"><form method="dialog" class="dlg">
-  <h3 id="alTitle">Editar nome</h3>
-  <label id="alLabel">Nome</label>
-  <input type="text" id="alInput" maxlength="80" placeholder="Deixe vazio para usar o nome automático">
-  <div class="row"><button value="cancel">Cancelar</button><button class="primary" value="ok" id="alOk">Salvar</button></div>
+  <h3 id="alTitle" data-i18n="device.editLink">Edit name</h3>
+  <label id="alLabel" data-i18n="device.name">Name</label>
+  <input type="text" id="alInput" maxlength="80" data-i18n-placeholder="device.namePlaceholder" placeholder="Leave empty to use the automatic name">
+  <div class="row"><button value="cancel" data-i18n="common.cancel">Cancel</button><button class="primary" value="ok" id="alOk" data-i18n="common.save">Save</button></div>
 </form></dialog>
 
 <dialog id="dlgDevice"><form method="dialog" class="dlg" id="devForm">
   <h3 id="dvTitle">Editar dispositivo</h3>
   <label for="dvName" data-i18n="device.name">Nome</label>
-  <input type="text" id="dvName" maxlength="80" placeholder="Deixe vazio para usar o nome automático">
+  <input type="text" id="dvName" maxlength="80" data-i18n-placeholder="device.namePlaceholder" placeholder="Leave empty to use the automatic name">
   <label for="dvParent" data-i18n="device.connectedTo">Conectado em</label>
   <select id="dvParent"></select>
   <div class="meta" id="dvHint" data-i18n="device.linkHint">Escolha o roteador ou ponto de acesso onde este aparelho está ligado.</div>
@@ -727,15 +747,33 @@ body > dialog{z-index:100}
     </select>
     <span class="meta" data-i18n="settings.serversPerRowHint">Default 3. Choose 1, 2 or 3 cards per row.</span>
   </div>
+  <label data-i18n="settings.devicesPerRow">Devices per row</label>
+  <div class="cfg-inline">
+    <select id="cfgDevicesPerRow">
+      <option value="1">1</option>
+      <option value="2">2</option>
+      <option value="3">3</option>
+      <option value="4" selected>4</option>
+      <option value="5">5</option>
+      <option value="6">6</option>
+    </select>
+    <span class="meta" data-i18n="settings.devicesPerRowHint">Default 4. Choose 1 to 6 device cards per row.</span>
+  </div>
   <label data-i18n="settings.serversTitle">Servers</label>
-  <div class="meta" data-i18n="settings.serversHint">Add servers one by one. Ports / Ranges accepts mixed values, for example 9700-9799, 11500, 10450, 21000-21010.</div>
+  <div class="meta" data-i18n="settings.serversHint">Add servers one by one. Ports accepts mixed values, for example 9700-9799, 11500, 10450, 21000-21010.</div>
   <div class="srv-edit" id="cfgServers"></div>
   <div class="cfg-inline"><button type="button" id="btnServerAdd" data-i18n="settings.serverAdd">Add server</button></div>
-  <label data-i18n="settings.subnets">Sub-redes extras (separadas por vírgula). Vazio = sub-rede /24 do IP local</label>
-  <input type="text" id="cfgSub" placeholder="10.0.0.0/24, 10.0.1.0/24">
-  <label data-i18n="settings.extraPorts">Portas extras para verificar (separadas por vírgula)</label>
-  <input type="text" id="cfgPorts" placeholder="ex.: 1234, 4567">
-  <div class="meta" id="cfgEff" style="margin-top:4px"></div>
+  <input type="hidden" id="cfgSub" value="">
+  <input type="hidden" id="cfgPorts" value="">
+  <div class="meta hidden" id="cfgEff"></div>
+  <label style="margin-top:10px" data-i18n="settings.accountTitle">Account</label>
+  <div class="meta" data-i18n="settings.accountHint">Change the username or password used to sign in. ADMIN_PASS in the environment is applied again on the next restart.</div>
+  <div class="cfg-inline">
+    <input type="text" id="cfgAccountUser" maxlength="40" data-i18n-placeholder="settings.accountUser" placeholder="Username" autocomplete="username">
+    <input type="password" id="cfgAccountCur" maxlength="128" data-i18n-placeholder="settings.accountCurrent" placeholder="Current password" autocomplete="current-password">
+    <input type="password" id="cfgAccountNew" maxlength="128" data-i18n-placeholder="settings.accountNew" placeholder="New password" autocomplete="new-password">
+    <button type="button" id="btnAccountSave" data-i18n="settings.accountSave">Update account</button>
+  </div>
   <label style="margin-top:10px" data-i18n="settings.discoverTitle">Aparelhos da rede</label>
   <div class="meta" data-i18n="settings.discoverHint">A tela principal mostra só os aparelhos que você adicionar. Use o botão abaixo para identificar o que está na LAN.</div>
   <div class="cfg-inline">
@@ -756,14 +794,18 @@ body > dialog{z-index:100}
   <label style="margin-top:10px" data-i18n="settings.localTruenas">Local TrueNAS API Key (optional)</label>
   <div class="meta" data-i18n="settings.localTruenasHint">Connects to https://127.0.0.1 for ZFS health, the TrueNAS app list, and local reboot/upgrade.</div>
   <div class="cfg-inline">
-    <input type="password" id="cfgLocalTnKey" maxlength="512" placeholder="TrueNAS API Key" autocomplete="off">
-    <button type="button" id="btnLocalTnRemove">Remove</button>
+    <input type="password" id="cfgLocalTnKey" maxlength="512" data-i18n-placeholder="settings.localTruenas" placeholder="TrueNAS API Key" autocomplete="off">
+    <button type="button" id="btnLocalTnRemove" data-i18n="settings.removeMonitor">Remove</button>
   </div>
   <div class="tk hidden" id="tkList"></div>
-  <label style="margin-top:10px" data-i18n="settings.telegram">Alertas automáticos no Telegram</label>
-  <div class="tg-box">
-    <div class="meta" id="tgStatus">Verificando…</div>
-    <button type="button" id="btnTgTest" data-i18n="settings.tgTest">Testar Telegram</button>
+  <label style="margin-top:10px" data-i18n="settings.telegram">Automatic Telegram alerts</label>
+  <div class="tg-box" style="flex-direction:column;align-items:stretch">
+    <div class="meta" id="tgStatus">…</div>
+    <label class="cfg-inline" style="margin:0"><input type="checkbox" id="cfgTgEnabled"> <span data-i18n="settings.tgEnable">Enable Telegram alerts</span></label>
+    <input type="password" id="cfgTgToken" maxlength="120" data-i18n-placeholder="settings.tgToken" placeholder="Bot Token" autocomplete="off">
+    <div class="meta" data-i18n="settings.tgTokenHint">Leave the token blank to keep the saved value.</div>
+    <input type="text" id="cfgTgChat" maxlength="200" data-i18n-placeholder="settings.tgChat" placeholder="Chat ID(s)" autocomplete="off">
+    <button type="button" id="btnTgTest" data-i18n="settings.tgTest">Send test message</button>
   </div>
   <label style="margin-top:10px" data-i18n="colors.title">Cores dos cards de NAS</label>
   <div class="meta" data-i18n="colors.hint">Os 10 esquemas padrão podem ser personalizados. Fundo e destaque valem para a aba Servidores e Rede e para os plugins.</div>
@@ -782,7 +824,7 @@ body > dialog{z-index:100}
     <div class="ra-list hidden" id="raList"></div>
   </div>
   <label style="margin-top:10px" data-i18n="settings.meshTitle">Send this server's data to…</label>
-  <div class="meta" data-i18n="settings.meshHint">Add a destination URL or IP and the Agent Key copied from that server. Works on the LAN and over HTTPS / Cloudflare Tunnel.</div>
+  <div class="meta" data-i18n="settings.meshHint">Accepted inputs: IP, IP:port, domain, WireGuard IP, or a full URL. /api/remote/push is added automatically. Works on the LAN and over HTTPS / Cloudflare Tunnel.</div>
   <div class="push-edit" id="cfgPushDest"></div>
   <div class="cfg-inline"><button type="button" id="btnPushAdd" data-i18n="settings.meshAdd">Add destination</button></div>
   <div class="row"><button value="cancel" data-i18n="common.cancel">Cancelar</button><button class="primary" value="ok" data-i18n="common.save">Salvar</button></div>
@@ -799,19 +841,19 @@ body > dialog{z-index:100}
   var tkDirty = {};
 
   // Tabela única de 10 esquemas de cores dos cards de NAS (Servers e Rede + plugins)
-  // 0 vermelho · 1 laranja · 2 amarelo/âmbar · 3 lima · 4 verde
-  // 5 turquesa · 6 azul · 7 índigo · 8 roxo · 9 cinza com branco
+  // 0 branco/cinza · 1 rosa · 2 vermelho · 3 laranja/âmbar · 4 lima
+  // 5 verde · 6 turquesa · 7 azul · 8 índigo · 9 roxo
   var NAS_COLOR_SCHEMES = [
+    {bg: "#1a1d24", accent: "#f3f4f6"},
+    {bg: "#2a1220", accent: "#fb7185"},
     {bg: "#241111", accent: "#ef4444"},
-    {bg: "#26150e", accent: "#fb923c"},
-    {bg: "#241a11", accent: "#f59e0b"},
+    {bg: "#26180e", accent: "#fb923c"},
     {bg: "#18210f", accent: "#a3e635"},
     {bg: "#0d1f1a", accent: "#4ade80"},
     {bg: "#0d2022", accent: "#14b8a6"},
     {bg: "#111a2e", accent: "#38bdf8"},
     {bg: "#12142b", accent: "#6366f1"},
-    {bg: "#17112e", accent: "#a855f7"},
-    {bg: "#1a1d24", accent: "#f3f4f6"}
+    {bg: "#17112e", accent: "#a855f7"}
   ];
   function nasColorKey(name, ip){
     var k = String(name == null ? "" : name).toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -871,13 +913,17 @@ body > dialog{z-index:100}
 
   // ===== i18n + plugins =====
   var I18N = {lang: "en", strings: {}};
-  function t(key, fallback){
+  function t(key, fallback, vars){
     var cur = I18N.strings, parts = String(key || "").split(".");
     for(var i = 0; i < parts.length; i++){
-      if(!cur || typeof cur !== "object" || !(parts[i] in cur)) return fallback != null ? fallback : key;
+      if(!cur || typeof cur !== "object" || !(parts[i] in cur)) { cur = fallback != null ? fallback : key; break; }
       cur = cur[parts[i]];
     }
-    return (typeof cur === "string") ? cur : (fallback != null ? fallback : key);
+    var s = (typeof cur === "string") ? cur : (fallback != null ? fallback : key);
+    if(vars && typeof vars === "object"){
+      Object.keys(vars).forEach(function(k){ s = String(s).split("{" + k + "}").join(String(vars[k])); });
+    }
+    return s;
   }
   function applyI18n(){
     document.documentElement.lang = I18N.lang;
@@ -1071,7 +1117,7 @@ body > dialog{z-index:100}
         j._status = r.status;
         if(r.status === 401 && url.indexOf("/api/auth/") !== 0 && AUTH.authenticated){
           setAuth({authenticated: false});
-          toast("Sessão expirada. Faça login novamente.");
+          toast(t("login.sessionExpired", "Session expired. Sign in again."));
         }
         return j;
       });
@@ -1296,12 +1342,12 @@ function tempColor(t){
     var full = ip === M.local_ip ? !!m.available : !!(m.api_ok || m.infos_ok || m.source === "infos" || m.source === "infos+truenas" || m.cpu_pct != null || m.ram_total_gb != null || m.uptime);
     if(full){
       if(m.cpu_pct != null) out += bar("CPU", m.cpu_pct, fmtNum(m.cpu_pct, m.cpu_pct < 10 ? 1 : 0) + "%");
-      if(m.ram_total_gb != null) out += bar("RAM", m.ram_pct, (m.ram_used_gb != null ? fmtNum(m.ram_used_gb, 1) + "/" : "") + fmtNum(m.ram_total_gb, m.ram_total_gb % 1 ? 1 : 0) + " GB", m.ram_pct != null ? fmtNum(m.ram_pct, 0) + "% em uso" : "", true);
+      if(m.ram_total_gb != null) out += bar("RAM", m.ram_pct, (m.ram_used_gb != null ? fmtNum(m.ram_used_gb, 1) + "/" : "") + fmtNum(m.ram_total_gb, m.ram_total_gb % 1 ? 1 : 0) + " GB", m.ram_pct != null ? t("home.ramUsed", "{pct}% in use", {pct: fmtNum(m.ram_pct, 0)}) : "", true);
       if(m.temp_c != null){
         out += renderTempPill(m);
       }
-      if(m.rx_bps != null || m.tx_bps != null) out += '<span class="m net" title="Tráfego de rede ao vivo"><span class="dn">↓ ' + fmtRate(m.rx_bps) + '</span> · <span class="up">↑ ' + fmtRate(m.tx_bps) + '</span></span>';
-      if(m.uptime) out += '<span class="m"><b>Ativo</b>' + esc(m.uptime) + '</span>';
+      if(m.rx_bps != null || m.tx_bps != null) out += '<span class="m net" title="' + esc(t("home.netLive", "Live network traffic")) + '"><span class="dn">↓ ' + fmtRate(m.rx_bps) + '</span> · <span class="up">↑ ' + fmtRate(m.tx_bps) + '</span></span>';
+      if(m.uptime) out += '<span class="m"><b>' + esc(t("home.uptime", "Up")) + '</b>' + esc(m.uptime) + '</span>';
       var dk = m.disks;
       if(dk && dk.total > 0){
         var bad = (dk.error_count || 0) > 0;
@@ -1323,7 +1369,7 @@ function tempColor(t){
           lines.push({x: d.dev + " · ID " + (d.id || "?") + (d.model ? " · " + d.model : "") + (d.pool ? " · pool " + d.pool : "") + (d.temp_c != null ? " · " + fmtNum(d.temp_c, 0) + "°C" : "") + diskErrStr(d) + " · OK"});
         });
         var txt = bad ? (dk.error_count + " erro" + (dk.error_count > 1 ? "s" : "")) : (dk.total + " OK");
-        out += '<span class="m hd tip ' + (bad ? 'bad' : 'good') + '"' + tipAttr("Saúde dos HDs" + (bad ? " — com erro:" : ""), lines) + '><b>HDs</b>' + txt + '</span>';
+        out += '<span class="m hd tip ' + (bad ? 'bad' : 'good') + '"' + tipAttr(bad ? t("home.diskHealthBad", "Disk health — with errors:") : t("home.diskHealth", "Disk health"), lines) + '><b>HDs</b>' + txt + '</span>';
       }
       if(ip !== M.local_ip && m.ping_ms != null) out += latHtml(m.ping_ms);
     } else if(ip !== M.local_ip) {
@@ -1351,7 +1397,7 @@ function tempColor(t){
   function localVerHtml(ip){
     if(M && M.servers && M.servers[ip]){
       var m = M.servers[ip];
-      if(ip === M.local_ip) return '<span class="ver-badge" title="' + esc("Versão do sistema Monitor NAS: " + verFmt(m.agent_version || M.monitor_version || "1.0.0")) + '">' + esc(verFmt(m.agent_version || M.monitor_version || "1.0.0")) + '</span>';
+      if(ip === M.local_ip) return '<span class="ver-badge" title="' + esc(t("home.sysVersion", "Monitor NAS system version: {version}", {version: verFmt(m.agent_version || M.monitor_version || "1.0.0")})) + '">' + esc(verFmt(m.agent_version || M.monitor_version || "1.0.0")) + '</span>';
       return verBadgeHtml(m, M.latest_agent_versions && M.latest_agent_versions.local);
     }
     return "";
@@ -1610,7 +1656,8 @@ function tempColor(t){
     if(q && kids.some(function(c){ return treeMatchesQuery(c, q); })) nestIsOpen = true;
     var focus = focusDevIp === h.ip ? " focus" : "";
     var compact = !ports.length;
-    var out = '<div class="card dev-card' + (compact ? " compact" : "") + (h.online ? "" : " off") + focus + '" data-dev-card="' + esc(h.ip) + '">';
+    var dcol = nasColorAttr(title, h.ip);
+    var out = '<div class="card dev-card pal' + dcol.cls + (compact ? " compact" : "") + (h.online ? "" : " off") + focus + '"' + dcol.style + ' data-dev-card="' + esc(h.ip) + '">';
     out += '<div class="ch">';
     out += '<div class="ch-top"><div class="ch-title"><span class="dot ' + (h.online ? "on" : "off") + '"></span>' +
            '<span class="dev-name" title="' + esc(title) + '">' + esc(title) + '</span></div>' +
@@ -1619,23 +1666,17 @@ function tempColor(t){
              var connLbl = connN === 1 ? t("device.connectedOne", "1 conectado") : (connN + " " + t("device.connectedMany", "conectados"));
              return '<button type="button" class="conn-pill" data-nest-toggle="' + esc(nestKey) + '">' + esc(connLbl) + (nestIsOpen ? " ▾" : " ▸") + '</button>';
            })() : '') +
-           (canEdit ? '<button class="edit" data-dev-edit="' + esc(h.ip) + '" title="' + esc(t("device.editLink", "Editar dispositivo")) + '">✎</button>' : '') +
-           (canEdit && h.monitored ? '<button type="button" class="edit" data-unmonitor="' + esc(h.ip) + '" title="' + esc(t("settings.removeMonitor", "Remover")) + '">' + esc(t("settings.removeMonitor", "Remover")) + '</button>' : '') +
+           (canEdit ? '<button type="button" class="edit" data-dev-edit="' + esc(h.ip) + '" title="' + esc(t("device.editLink", "Editar dispositivo")) + '">✎</button>' : '') +
+           (canEdit && h.monitored ? '<button type="button" class="unmon" data-unmonitor="' + esc(h.ip) + '" title="' + esc(t("settings.removeMonitor", "Remover")) + '">' + esc(t("settings.removeMonitor", "Remover")) + '</button>' : '') +
            '</div></div>';
     out += '<div class="ch-meta">';
     out += devBadgeHtml(h);
     if(lat) out += '<span class="lat-pill">' + esc(lat) + '</span>';
-    out += '<span class="seen-pill">' + esc(h.online ? t("status.online", "Online") : t("status.offline", "Offline")) + " · " + esc(lastSeenText(h)) + '</span>';
+    out += '<span class="ip-txt">' + esc(h.ip) + '</span>';
     out += '<span class="port-cnt">' + ports.length + " " + (ports.length === 1 ? t("home.port", "porta") : t("home.ports", "portas")) + '</span>';
     out += '</div>';
-    if(title !== h.ip || (h.hostname && h.hostname !== h.ip && title !== h.hostname)){
-      out += '<div class="ch-sub"><div class="ch-sub-left"><span class="ip-txt">' + esc(h.ip) + '</span>' +
-             (h.hostname && h.hostname !== h.ip && title !== h.hostname ? '<span>· ' + esc(h.hostname) + '</span>' : '') +
-             '</div></div>';
-    }
     out += '</div>';
     out += factsHtml(h);
-    out += linkLineHtml(h, canEdit);
     if(ports.length) out += portsTableHtml(h, q, canEdit);
     if(connN && nestIsOpen){
       out += '<div class="nest-wrap"><div class="nest-head"><span>' + esc(t("device.connectedOn", "Dispositivos conectados")) + '</span>';
@@ -1659,13 +1700,8 @@ function tempColor(t){
     if(q && !hostMatch && !shown.length) return "";
 
     var canEdit = AUTH.authenticated;
-    var dispName = h.alias || h.hostname || h.ip;
-    var subMeta = [
-      !h.online ? (S.last_scan_at ? "offline / sem resposta" : "aguardando verificação") : "",
-      h.hostname && h.alias ? ("host: " + h.hostname) : "",
-      h.mac ? ("MAC " + h.mac) : "",
-      h.is_local ? t("home.localRead", "leitura local TCP/UDP") : ""
-    ].filter(Boolean).join(" · ");
+    var dispName = h.alias || h.server_name || h.hostname || h.ip;
+    var hasPortsCfg = !!(h.ports_spec || (h.range && h.range.length === 2) || (h.free && h.free.total));
 
     var sp = h.dedicated ? splitPorts(shown, h, false) : {app: shown, sys: []};
     var sysOpen = !!showSysPorts[h.ip] || !!q;
@@ -1680,9 +1716,8 @@ function tempColor(t){
     var devB = devBadgeHtml(h);
     out += '<div class="ch-top' + (devB ? ' has-dev' : '') + '">';
     out += '<div class="ch-title"><span class="dot ' + (h.online ? 'on' : 'off') + '"></span>' +
-           '<span class="srv-name" title="' + esc(dispName) + '">' + esc(dispName) + '</span>' +
-           (canEdit ? '<button class="edit" data-host="' + esc(h.ip) + '" title="Editar nome do IP">✎</button>' : '') +
-           (h.dedicated ? '<span class="ver-slot" data-verb="' + esc(h.ip) + '">' + localVerHtml(h.ip) + '</span>' : '') +
+           (canEdit ? '<button type="button" class="srv-name edit" data-host="' + esc(h.ip) + '" title="' + esc(t("settings.serverEdit", "Edit")) + '">' + esc(dispName) + '</button>' : '<span class="srv-name" title="' + esc(dispName) + '">' + esc(dispName) + '</span>') +
+           '<span class="srv-ip">' + esc(h.ip) + '</span>' +
            '</div>';
     if(devB) out += devB;
     var appUpgs = Array.isArray(h.app_upgrades) ? h.app_upgrades : [];
@@ -1692,17 +1727,12 @@ function tempColor(t){
           : '<span class="upg-cnt tip"' + tipAttr("Atualizações de apps (" + appUpgs.length + ")", appUpgs.map(function(u){ return {x: u.name + (u.custom_app ? " (Custom App)" : "")}; })) + '>↑ ' + appUpgs.length + '</span>')
       : '';
     out += '<div class="ch-badges">' +
-           '<span class="port-cnt"' + (h.dedicated && ports.length !== cntApp ? ' title="' + cntApp + ' ' + t("home.ports", "portas") + '"' : '') + '>' + cntApp + ' ' + (cntApp === 1 ? t("home.port", "porta") : t("home.ports", "portas")) + '</span>' +
+           (h.dedicated ? '<span class="ver-slot" data-verb="' + esc(h.ip) + '">' + localVerHtml(h.ip) + '</span>' : '') +
            upgBadge +
            (h.dedicated ? '<span data-errb="' + esc(h.ip) + '">' + errBadgeHtml(h.ip) + '</span>' : '') +
-           ((canEdit && h.dedicated && h.online) ? '<button type="button" class="reboot" data-reboot="' + esc(h.ip) + '" data-name="' + esc(dispName) + '" title="Reiniciar este NAS (requer login)">↻ Reiniciar</button>' : '') +
+           ((canEdit && h.dedicated && h.online) ? '<button type="button" class="reboot" data-reboot="' + esc(h.ip) + '" data-name="' + esc(dispName) + '" title="' + esc(t("reboot.button", "Restart")) + '">↻ ' + esc(t("reboot.button", "Restart")) + '</button>' : '') +
            '</div>';
     out += '</div>';
-
-    out += '<div class="ch-sub"><div class="ch-sub-left"><span class="ip-txt">' + esc(h.ip) + '</span>' +
-           (subMeta ? '<span>· ' + esc(subMeta) + '</span>' : '') + '</div>' +
-           ((h.range && h.range.length === 2) ? '<span class="rb">' + esc(t("home.range", "Range")) + ' ' + h.range[0] + '–' + h.range[1] + ' TCP/UDP</span>' : (h.ports_spec ? '<span class="rb">' + esc(h.ports_spec) + '</span>' : '')) +
-           '</div>';
 
     if(h.dedicated){
       out += '<div class="ch-perf"' + (pHtml ? '' : ' style="display:none"') + '><div class="perf" data-perf="' + esc(h.ip) + '">' + pHtml + '</div></div>';
@@ -1743,23 +1773,29 @@ function tempColor(t){
       out += '</tbody></table>';
     }
     if(h.dedicated && !q) out += sysToggleHtml(h.ip, sp.sys.length, !!showSysPorts[h.ip]);
-    if(h.dedicated){
+    if(h.dedicated && hasPortsCfg){
       var pKey = "local:" + h.ip;
       var pOpen = portsTabOpen(pKey, q);
       var pBody = out.slice(pStart);
       out = out.slice(0, pStart) + portsAccHtml(pKey, ports.length, pOpen) +
             '<div class="ports-body' + (pOpen ? '' : ' collapsed') + '">' + pBody + '</div>';
+    } else if(h.dedicated && !hasPortsCfg){
+      out = out.slice(0, pStart);
+    }
+    if(h.dedicated){
+      var sysN = sp.sys.length, scanN = sp.app.length, totN = sysN + scanN;
+      out += '<div class="ports-foot">' + esc(t("home.portsSummary", "{total} ports · {system} System + {scanned} Scanned", {total: totN, system: sysN, scanned: scanN})) + '</div>';
     }
 
-    if(h.dedicated && h.free){
+    if(h.dedicated && h.free && hasPortsCfg){
       var f = h.free, usedSet = {};
       (f.used||[]).forEach(function(p){ usedSet[p] = 1; });
       var next = (f.free||[]).slice(0, 5);
       out += '<details class="free" data-ip="' + esc(h.ip) + '"' + (openFree[h.ip] ? ' open' : '') + '><summary>' +
-             '<span>Portas livres na faixa <span class="cnt">' + f.free_count + ' livres de ' + f.total + '</span></span>' +
-             '<span class="nx">' + (next.length ? 'próximas: ' + next.join(", ") : 'nenhuma livre') + ' ▾</span></summary>';
-      if(!f.reliable) out += '<div class="warn">Servidor sem resposta: as portas abaixo podem não estar realmente livres.</div>';
-      if(!h.is_local) out += '<div class="meta" style="padding:0 15px 6px">UDP remoto só aparece quando o serviço responde; UDP silencioso pode não ser detectado.</div>';
+             '<span>' + esc(t("home.freePorts", "Free ports in range")) + ' <span class="cnt">' + esc(t("home.freeCount", "{free} free of {total}", {free: f.free_count, total: f.total})) + '</span></span>' +
+             '<span class="nx">' + (next.length ? esc(t("home.nextFree", "next: {ports}", {ports: next.join(", ")})) : esc(t("home.noneFree", "none free"))) + ' ▾</span></summary>';
+      if(!f.reliable) out += '<div class="warn">' + esc(t("home.unreliableFree", "Server did not respond: the ports below may not actually be free.")) + '</div>';
+      if(!h.is_local) out += '<div class="meta" style="padding:0 15px 6px">' + esc(t("home.udpRemoteHint", "Remote UDP only appears when the service replies; silent UDP may not be detected.")) + '</div>';
       out += '<div class="freelist">';
       for(var p = f.start; p <= f.end; p++){
         out += usedSet[p] ? '<span class="badge used">' + p + '</span>' : '<button class="badge" data-free="' + p + '" title="Copiar ' + p + '">' + p + '</button>';
@@ -1813,6 +1849,9 @@ function tempColor(t){
       $("gridRemote").classList.remove("cols-1", "cols-2", "cols-3");
       $("gridRemote").classList.add("cols-" + cols);
     }
+    var dcols = String((S && S.devices_per_row) || 4);
+    $("grid").classList.remove("cols-1", "cols-2", "cols-3", "cols-4", "cols-5", "cols-6");
+    $("grid").classList.add("cols-" + dcols);
     $("gridDed").innerHTML = ded || '<div class="panel">' + dedEmpty + '</div>';
     updateInactiveToggle(nInactive);
     $("grid").innerHTML = oth || '<div class="panel">' + (q ? t("home.otherSearch", "Nenhum outro dispositivo corresponde à busca.") : t("home.noOthers", "Nenhum aparelho adicionado ao monitor. Use Configurações para identificar a rede.")) + '</div>';
@@ -1842,7 +1881,7 @@ function tempColor(t){
       loading = false;
       if(!j || typeof j !== "object" || !("hosts" in j)) throw new Error("Resposta inesperada de /api/state");
       S = j; skew = (j.server_epoch || Date.now()/1000) - Date.now()/1000;
-      if(wasScanning && !j.scanning) toast("Verificação concluída. Diagnóstico PDF liberado por 15 min.");
+      if(wasScanning && !j.scanning) toast(t("home.scanDone", "Scan finished. PDF diagnostics unlocked for 15 min."));
       wasScanning = j.scanning;
       try { render(); renderProgress(); tick(); cmdPollKick(); }
       catch(e){ showLoadError("Erro ao montar a tela: " + (e && e.message ? e.message : e) + "."); }
@@ -1945,6 +1984,17 @@ function tempColor(t){
       render();
       return;
     }
+    var unmonBtn = ev.target.closest("[data-unmonitor]");
+    if(unmonBtn){
+      ev.preventDefault();
+      ev.stopPropagation();
+      if(!AUTH.authenticated){ openLogin(); return; }
+      api("/api/unmonitor-device", {ip: unmonBtn.getAttribute("data-unmonitor")}).then(function(j){
+        toast(j && j.ok ? t("settings.deviceRemoved", "Device removed from the monitor.") : ((j && j.error) || t("common.error", "Error")));
+        load();
+      });
+      return;
+    }
     var unlinkBtn = ev.target.closest("[data-unlink]");
     if(unlinkBtn){
       if(!AUTH.authenticated){ openLogin(); return; }
@@ -1962,15 +2012,17 @@ function tempColor(t){
     if(b.dataset.host){
       var h = (S.hosts||[]).filter(function(x){ return x.ip === b.dataset.host; })[0] || {};
       editCtx = {kind:"host", ip:b.dataset.host};
-      $("alTitle").textContent = "Nome do IP " + b.dataset.host;
-      $("alInput").value = h.alias || "";
+      $("alTitle").textContent = t("settings.serverName", "Name") + " · " + b.dataset.host;
+      $("alInput").value = h.alias || h.server_name || "";
     } else if(b.dataset.port){
       var parts = b.dataset.port.split(":");
       var cur = "";
       (S.hosts||[]).forEach(function(x){ if(x.ip === parts[0]) (x.ports||[]).forEach(function(pp){ if(String(pp.port) === parts[1]) cur = pp.label || ""; }); });
       editCtx = {kind:"port", ip:parts[0], port:parseInt(parts[1],10)};
-      $("alTitle").textContent = "Nome da porta " + parts[1] + " em " + parts[0];
+      $("alTitle").textContent = t("home.portTitle", "Port") + " " + parts[1] + " · " + parts[0];
       $("alInput").value = cur;
+    } else {
+      return;
     }
     $("dlgAlias").showModal(); setTimeout(function(){ $("alInput").focus(); }, 50);
   }
@@ -1997,7 +2049,7 @@ function tempColor(t){
   $("dlgAlias").addEventListener("close", function(){
     if($("dlgAlias").returnValue !== "ok" || !editCtx) return;
     var body = Object.assign({}, editCtx, {label: $("alInput").value});
-    api("/api/alias", body).then(function(j){ toast(j.ok ? "Nome salvo." : (j.error || "Erro ao salvar")); load(); });
+    api("/api/alias", body).then(function(j){ toast(j.ok ? t("settings.nameSaved", "Name saved.") : (j.error || t("settings.saveFail", "Could not save"))); load(); });
   });
 
   var deviceEditIp = null;
@@ -2185,25 +2237,33 @@ function tempColor(t){
   $("btnCfg").addEventListener("click", function(){
     if(!AUTH.authenticated){ openLogin(); return; }
     api("/api/config", null, 10000).then(function(j){
-      if(!j || !j.ok){ toast((j && j.error) || "Erro ao carregar configurações."); return; }
+      if(!j || !j.ok){ toast((j && j.error) || t("settings.loadFail", "Could not load settings.")); return; }
       renderServerEditor(j.servers || []);
-      $("cfgSub").value = (j.subnets || []).join(", ");
-      $("cfgPorts").value = (j.extra_ports || []).join(", ");
-      $("cfgEff").textContent = t("settings.inUse", "In use now") + ": " + (j.subnets_effective || []).join(", ");
+      if($("cfgSub")) $("cfgSub").value = (j.subnets || []).join(", ");
+      if($("cfgPorts")) $("cfgPorts").value = (j.extra_ports || []).join(", ");
+      if($("cfgEff")) $("cfgEff").textContent = t("settings.inUse", "In use now") + ": " + (j.subnets_effective || []).join(", ");
       if($("cfgScanMin")) $("cfgScanMin").value = clampScanMin(j.scan_interval_min);
       if($("cfgServersPerRow")) $("cfgServersPerRow").value = String(j.servers_per_row || 3);
+      if($("cfgDevicesPerRow")) $("cfgDevicesPerRow").value = String(j.devices_per_row || 4);
+      if($("cfgAccountUser")) $("cfgAccountUser").value = ((j.account && j.account.username) || AUTH.username || "");
+      if($("cfgAccountCur")) $("cfgAccountCur").value = "";
+      if($("cfgAccountNew")) $("cfgAccountNew").value = "";
       if($("cfgLocalTnKey")) $("cfgLocalTnKey").value = "";
       if($("raToken") && j.incoming_agent_key) $("raToken").value = j.incoming_agent_key;
-      if($("raUrl") && j.push_url) $("raUrl").value = j.push_url;
+      if($("raUrl") && j.push_url) $("raUrl").value = String(j.push_url).replace(/\/api\/remote\/push\/?$/i, "").replace(/\/$/, "");
       renderPushEditor(j.push_destinations || []);
       renderPluginEditor(j.plugins || []);
       renderDiscoverList();
       renderColorEditor(j.nas_colors || {});
       var tg = j.telegram || {};
       $("tgStatus").textContent = tg.configured
-        ? (t("settings.tgOn", "Ativo") + " · " + (tg.chat_id || "-"))
-        : t("settings.tgOff", "Não configurado no servidor.");
-      $("btnTgTest").disabled = !tg.configured;
+        ? (t("settings.tgOn", "Active") + " · " + (tg.chat_id || "-") + (tg.bot_token_masked ? " · " + tg.bot_token_masked : ""))
+        : t("settings.tgOff", "Not configured.");
+      if($("cfgTgEnabled")) $("cfgTgEnabled").checked = tg.enabled !== false && !!tg.configured ? !!tg.enabled || tg.enabled === undefined : !!tg.enabled;
+      if($("cfgTgEnabled") && !tg.configured) $("cfgTgEnabled").checked = true;
+      if($("cfgTgToken")){ $("cfgTgToken").value = ""; $("cfgTgToken").disabled = false; $("cfgTgToken").readOnly = false; }
+      if($("cfgTgChat")){ $("cfgTgChat").value = tg.chat_id || ""; $("cfgTgChat").disabled = false; $("cfgTgChat").readOnly = false; }
+      $("btnTgTest").disabled = false;
       $("dlgCfg").showModal();
     });
   });
@@ -2219,11 +2279,20 @@ function tempColor(t){
 
   $("btnTgTest").addEventListener("click", function(){
     var b = $("btnTgTest");
-    b.disabled = true; b.textContent = "Enviando…";
-    api("/api/telegram/test", {}, 10000).then(function(j){
-      toast(j && j.ok ? (j.message || "Teste enviado ao Telegram.") : ((j && j.error) || "Falha ao enviar teste."));
+    b.disabled = true; b.textContent = t("settings.tgSending", "Sending…");
+    var tgPayload = {
+      telegram: {
+        bot_token: ($("cfgTgToken") && $("cfgTgToken").value) || "",
+        chat_id: ($("cfgTgChat") && $("cfgTgChat").value) || "",
+        enabled: !$("cfgTgEnabled") || $("cfgTgEnabled").checked
+      }
+    };
+    api("/api/config", tgPayload, 10000).then(function(){
+      return api("/api/telegram/test", {}, 10000);
+    }).then(function(j){
+      toast(j && j.ok ? t("settings.tgSent", "Test message sent to Telegram.") : t("settings.tgFail", "Could not send the test message."));
     }).finally(function(){
-      b.disabled = false; b.textContent = "Testar Telegram";
+      b.disabled = false; b.textContent = t("settings.tgTest", "Send test message");
     });
   });
 
@@ -2238,13 +2307,20 @@ function tempColor(t){
     }
     for(var k in tkDirty){ if(tkDirty[k].remove) tk[k] = {remove: true}; }
     var serversPayload;
-    try{ serversPayload = collectServers(); }catch(err){ toast((err && err.message) || "Invalid Ports / Ranges"); return; }
-    var payload = {subnets: $("cfgSub").value, extra_ports: $("cfgPorts").value, servers: serversPayload, nas_color_schemes: collectColorSchemes(), nas_color_map: collectColorMap(), scan_interval_min: clampScanMin($("cfgScanMin") && $("cfgScanMin").value), servers_per_row: parseInt(($("cfgServersPerRow") && $("cfgServersPerRow").value) || "3", 10), plugins: collectPlugins(), push_destinations: collectPushDest()};
+    try{ serversPayload = collectServers(); }catch(err){ toast((err && err.message) || t("settings.invalidPorts", "Invalid Ports")); return; }
+    var payload = {servers: serversPayload, nas_color_schemes: collectColorSchemes(), nas_color_map: collectColorMap(), scan_interval_min: clampScanMin($("cfgScanMin") && $("cfgScanMin").value), servers_per_row: parseInt(($("cfgServersPerRow") && $("cfgServersPerRow").value) || "3", 10), devices_per_row: parseInt(($("cfgDevicesPerRow") && $("cfgDevicesPerRow").value) || "4", 10), plugins: collectPlugins(), push_destinations: collectPushDest(), telegram: {bot_token: ($("cfgTgToken") && $("cfgTgToken").value) || "", chat_id: ($("cfgTgChat") && $("cfgTgChat").value) || "", enabled: !$("cfgTgEnabled") || $("cfgTgEnabled").checked}};
     if($("cfgLocalTnKey") && $("cfgLocalTnKey").value.trim()) payload.local_truenas_key = $("cfgLocalTnKey").value.trim();
     if($("cfgLocalTnKey") && $("cfgLocalTnKey").getAttribute("data-remove") === "1") payload.local_truenas_remove = true;
     api("/api/config", payload).then(function(j){
-      toast(j.ok ? "Configuration saved. It applies from the next check." : (j.error || "Could not save"));
+      toast(j.ok ? t("settings.saved", "Configuration saved.") : (j.error || t("settings.saveFail", "Could not save")));
       if(j && j.nas_colors) applyNasColorSchemes(j.nas_colors);
+      if(j && j.push_destinations) renderPushEditor(j.push_destinations);
+      if(j && j.telegram){
+        var tg = j.telegram;
+        $("tgStatus").textContent = tg.configured
+          ? (t("settings.tgOn", "Active") + " · " + (tg.chat_id || "-") + (tg.bot_token_masked ? " · " + tg.bot_token_masked : ""))
+          : t("settings.tgOff", "Not configured.");
+      }
       load();
       loadPlugins();
     });
@@ -2345,7 +2421,7 @@ function tempColor(t){
     var b = ev.target.closest ? ev.target.closest("button[data-monitor-add]") : null;
     if(!b) return;
     api("/api/monitor-device", {ip: b.getAttribute("data-monitor-add")}).then(function(j){
-      toast(j && j.ok ? "Aparelho adicionado ao monitor." : ((j && j.error) || "Erro ao adicionar."));
+      toast(j && j.ok ? t("settings.deviceAdded", "Device added to the monitor.") : ((j && j.error) || t("common.error", "Error")));
       renderDiscoverList();
       load();
     });
@@ -2353,9 +2429,22 @@ function tempColor(t){
   document.addEventListener("click", function(ev){
     var b = ev.target.closest ? ev.target.closest("button[data-unmonitor]") : null;
     if(!b || !AUTH.authenticated) return;
+    if(ev.target.closest && ev.target.closest("#grid") && ev.defaultPrevented) return;
+    ev.preventDefault();
+    ev.stopPropagation();
     api("/api/unmonitor-device", {ip: b.getAttribute("data-unmonitor")}).then(function(j){
-      toast(j && j.ok ? "Aparelho removido do monitor." : ((j && j.error) || "Erro ao remover."));
+      toast(j && j.ok ? t("settings.deviceRemoved", "Device removed from the monitor.") : ((j && j.error) || t("common.error", "Error")));
       load();
+    });
+  });
+  if($("btnAccountSave")) $("btnAccountSave").addEventListener("click", function(){
+    api("/api/account", {
+      username: ($("cfgAccountUser") && $("cfgAccountUser").value) || "",
+      current_password: ($("cfgAccountCur") && $("cfgAccountCur").value) || "",
+      new_password: ($("cfgAccountNew") && $("cfgAccountNew").value) || ""
+    }).then(function(j){
+      toast(j && j.ok ? t("settings.accountSaved", "Account updated.") : ((j && j.error) || t("settings.saveFail", "Could not save")));
+      if(j && j.ok && j.username){ AUTH.username = j.username; $("userName").textContent = j.username; }
     });
   });
   if($("btnCfgExport")) $("btnCfgExport").addEventListener("click", function(){
@@ -2367,7 +2456,7 @@ function tempColor(t){
       var a = document.createElement("a"); a.href = url; a.download = "monitor-nas-config.json";
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(function(){ URL.revokeObjectURL(url); }, 3000);
-    }).catch(function(){ toast("Não foi possível exportar a configuração."); });
+    }).catch(function(){ toast(t("settings.exportedFail", "Could not export the configuration.")); });
   });
   if($("btnCfgImport")) $("btnCfgImport").addEventListener("click", function(){ $("cfgImportFile").click(); });
   if($("cfgImportFile")) $("cfgImportFile").addEventListener("change", function(){
@@ -2377,9 +2466,9 @@ function tempColor(t){
     reader.onload = function(){
       var parsed;
       try{ parsed = JSON.parse(String(reader.result || "")); }
-      catch(e){ toast("JSON inválido."); return; }
+      catch(e){ toast(t("settings.invalidJson", "Invalid JSON.")); return; }
       api("/api/config/import", parsed).then(function(j){
-        toast(j && j.ok ? "Configuração importada." : ((j && j.error) || "Falha ao importar."));
+        toast(j && j.ok ? t("settings.imported", "Configuration imported.") : ((j && j.error) || t("settings.importFail", "Could not import.")));
         if(j && j.ok){ load(); loadPlugins(); }
       });
     };
@@ -2406,11 +2495,12 @@ function tempColor(t){
     var box = $("cfgServers"); if(!box) return;
     list = Array.isArray(list) ? list : [];
     box.innerHTML = list.map(function(s, i){
-      return '<div class="r" data-server-row="' + i + '">' +
+      var local = !!(s.local || (S && s.ip && s.ip === S.local_ip));
+      return '<div class="r" data-server-row="' + i + '" data-server-local="' + (local ? "1" : "0") + '">' +
         '<input type="text" data-server-name maxlength="80" value="' + esc(s.name || "") + '" placeholder="' + esc(t("settings.serverName", "Name")) + '">' +
-        '<input type="text" data-server-ip maxlength="45" value="' + esc(s.ip || "") + '" placeholder="' + esc(t("settings.serverIp", "IP")) + '">' +
-        '<input type="text" data-server-ports maxlength="400" value="' + esc(s.ports || "") + '" placeholder="9700-9799, 11500, 10450, 21000-21010">' +
-        '<button type="button" data-server-rm="' + i + '">' + esc(t("settings.removeMonitor", "Remove")) + '</button></div>';
+        '<input type="text" data-server-ip maxlength="45" value="' + esc(s.ip || "") + '" placeholder="' + esc(t("settings.serverIp", "IP")) + '"' + (local ? " readonly" : "") + '>' +
+        '<input type="text" data-server-ports maxlength="400" value="' + esc(s.ports || "") + '" placeholder="' + esc(t("settings.serverPorts", "Ports")) + '">' +
+        '<button type="button" data-server-rm="' + i + '"' + (local ? " disabled" : "") + '>' + esc(t("settings.removeMonitor", "Remove")) + '</button></div>';
     }).join("");
   }
   function collectServers(keepEmpty){
@@ -2422,7 +2512,7 @@ function tempColor(t){
       var ports = (rows[i].querySelector("[data-server-ports]") || {}).value || "";
       if(!keepEmpty && !String(ip).trim()) continue;
       if(!keepEmpty) parsePortsSpec(ports);
-      out.push({name: String(name).trim(), ip: String(ip).trim(), ports: String(ports).trim()});
+      out.push({name: String(name).trim(), ip: String(ip).trim(), ports: String(ports).trim(), local: rows[i].getAttribute("data-server-local") === "1"});
     }
     return out;
   }
@@ -2433,7 +2523,7 @@ function tempColor(t){
   });
   if($("cfgServers")) $("cfgServers").addEventListener("click", function(ev){
     var b = ev.target.closest ? ev.target.closest("button[data-server-rm]") : null;
-    if(!b) return;
+    if(!b || b.disabled) return;
     var list = collectServers(true);
     list.splice(parseInt(b.getAttribute("data-server-rm"), 10), 1);
     renderServerEditor(list);
@@ -2442,10 +2532,14 @@ function tempColor(t){
     var box = $("cfgPushDest"); if(!box) return;
     list = Array.isArray(list) ? list : [];
     box.innerHTML = list.map(function(d, i){
+      var st = d.last_push || {};
+      var stTxt = !st.at ? t("settings.meshNever", "No push yet") : (st.ok ? t("settings.meshLastOk", "OK · {time}", {time: st.at_iso || ""}) : t("settings.meshLastErr", "{error}", {error: st.error || "error"}));
+      var shown = String(d.url || "").replace(/\/api\/remote\/push\/?$/i, "").replace(/\/$/, "");
       return '<div class="r" data-push-row="' + i + '" data-push-id="' + esc(d.id || "") + '">' +
-        '<input type="text" data-push-url maxlength="300" value="' + esc(d.url || "") + '" placeholder="' + esc(t("settings.meshDest", "Destination URL/IP")) + '">' +
+        '<input type="text" data-push-url maxlength="300" value="' + esc(shown) + '" placeholder="' + esc(t("settings.meshDest", "IP, IP:port, domain or URL")) + '">' +
         '<input type="password" data-push-key maxlength="256" value="" placeholder="' + (d.agent_key_configured ? "••••••••" : esc(t("settings.meshKey", "Agent Key"))) + '" autocomplete="off">' +
-        '<button type="button" data-push-rm="' + i + '">' + esc(t("settings.removeMonitor", "Remove")) + '</button></div>';
+        '<button type="button" data-push-rm="' + i + '">' + esc(t("settings.removeMonitor", "Remove")) + '</button>' +
+        '<div class="meta" data-push-status="' + i + '">' + esc(stTxt) + '</div></div>';
     }).join("");
   }
   function collectPushDest(){
@@ -2819,12 +2913,12 @@ function tempColor(t){
     if(!m) return '<span class="m wait"><b>Métricas</b><span>aguardando primeiro envio após reinício do monitor</span></span>';
     var out = "";
     if(m.cpu_pct != null) out += bar("CPU", m.cpu_pct, fmtNum(m.cpu_pct, m.cpu_pct < 10 ? 1 : 0) + "%");
-    if(m.ram_total_gb != null) out += bar("RAM", m.ram_pct, (m.ram_used_gb != null ? fmtNum(m.ram_used_gb, 1) + "/" : "") + fmtNum(m.ram_total_gb, m.ram_total_gb % 1 ? 1 : 0) + " GB", m.ram_pct != null ? fmtNum(m.ram_pct, 0) + "% em uso" : "", true);
+    if(m.ram_total_gb != null) out += bar("RAM", m.ram_pct, (m.ram_used_gb != null ? fmtNum(m.ram_used_gb, 1) + "/" : "") + fmtNum(m.ram_total_gb, m.ram_total_gb % 1 ? 1 : 0) + " GB", m.ram_pct != null ? t("home.ramUsed", "{pct}% in use", {pct: fmtNum(m.ram_pct, 0)}) : "", true);
     if(m.temp_c != null){
       out += renderTempPill(m);
     }
-    if(m.rx_bps != null || m.tx_bps != null) out += '<span class="m net" title="Tráfego de rede ao vivo"><span class="dn">↓ ' + fmtRate(m.rx_bps) + '</span> · <span class="up">↑ ' + fmtRate(m.tx_bps) + '</span></span>';
-    if(m.uptime) out += '<span class="m"><b>Ativo</b>' + esc(m.uptime) + '</span>';
+    if(m.rx_bps != null || m.tx_bps != null) out += '<span class="m net" title="' + esc(t("home.netLive", "Live network traffic")) + '"><span class="dn">↓ ' + fmtRate(m.rx_bps) + '</span> · <span class="up">↑ ' + fmtRate(m.tx_bps) + '</span></span>';
+    if(m.uptime) out += '<span class="m"><b>' + esc(t("home.uptime", "Up")) + '</b>' + esc(m.uptime) + '</span>';
     var dk = m.disks;
     if(dk && dk.total > 0){
       var bad = (dk.error_count || 0) > 0;
@@ -2841,7 +2935,7 @@ function tempColor(t){
         if(d.status === "ERROR") return;
         lines.push({x: d.dev + " · ID " + (d.id || "?") + (d.model ? " · " + d.model : "") + (d.temp_c != null ? " · " + fmtNum(d.temp_c, 0) + "°C" : "") + " · OK"});
       });
-      out += '<span class="m hd tip ' + (bad ? 'bad' : 'good') + '"' + tipAttr("Saúde dos HDs" + (bad ? " — com erro:" : ""), lines) + '><b>HDs</b>' + (bad ? (dk.error_count + " erro" + (dk.error_count > 1 ? "s" : "")) : (dk.total + " OK")) + '</span>';
+      out += '<span class="m hd tip ' + (bad ? 'bad' : 'good') + '"' + tipAttr(bad ? t("home.diskHealthBad", "Disk health — with errors:") : t("home.diskHealth", "Disk health"), lines) + '><b>HDs</b>' + (bad ? (dk.error_count + " erro" + (dk.error_count > 1 ? "s" : "")) : (dk.total + " OK")) + '</span>';
     }
     return out;
   }
@@ -2945,8 +3039,10 @@ function tempColor(t){
     });
     var rcol = nasColorAttr(name, r.nas_id);
     var out = '<div class="card hl remote' + rcol.cls + (on ? '' : ' off') + '"' + rcol.style + ' data-remote-card="' + esc(r.nas_id) + '"><div class="ch"><div class="ch-top rem-top"><div class="ch-title">';
+    var rip = r.nas_ip || r.local_ip || "";
     out += '<span class="dot ' + (on ? 'on' : 'off') + '"></span><span class="srv-name">' + esc(name) + '</span>' +
-           verBadgeHtml(r, S && S.latest_agent_versions && S.latest_agent_versions.remote) + '</div>';
+           (rip ? '<span class="srv-ip">' + esc(rip) + '</span>' : '') +
+           '</div>';
     var updBtn = "";
     if(appUpgs.length){
       var allTitle = "Atualizar todos os " + appUpgs.length + " app(s) com atualização disponível em " + name + ": " + appUpgs.map(function(u){ return u.name; }).join(", ") +
@@ -2956,17 +3052,12 @@ function tempColor(t){
           ' title="' + esc(allTitle) + '" aria-label="' + esc(allTitle) + '">↑ Atualizar (' + appUpgs.length + ')</button>'
         : '<span class="rem-upd" title="' + esc(allTitle) + '">↑ Atualizar (' + appUpgs.length + ')</span>';
     }
-    out += '<span class="remote-badge">Remoto</span>';
     out += '<div class="ch-badges">' +
+           verBadgeHtml(r, S && S.latest_agent_versions && S.latest_agent_versions.remote) +
            remoteErrBadge(m) +
            updBtn +
-           ((canEdit && on) ? '<button type="button" class="reboot" data-reboot-remote="' + esc(r.nas_id) + '" data-name="' + esc(name) + '" title="Reiniciar este NAS remoto (requer login)">↻ Reiniciar</button>' : '') +
+           ((canEdit && on) ? '<button type="button" class="reboot" data-reboot-remote="' + esc(r.nas_id) + '" data-name="' + esc(name) + '" title="' + esc(t("reboot.button", "Restart")) + '">↻ ' + esc(t("reboot.button", "Restart")) + '</button>' : '') +
            '</div></div>';
-    out += '<div class="ch-sub"><div class="ch-sub-left"><span class="ip-txt">' + esc(r.nas_id) + '</span>' +
-           (m && m.hostname ? '<span>· ' + esc(m.hostname) + '</span>' : '') +
-           (canEdit && r.remote_ip ? '<span>· origem ' + esc(r.remote_ip) + '</span>' : '') +
-           '<span class="remote-age' + (on ? '' : ' stale') + '">· ' + (on ? 'online' : 'offline') + ' · último envio ' + esc(remoteAgeTxt(r.last_seen_sec)) + '</span></div>' +
-           (r.last_seen_brt ? '<span class="rb">' + esc(r.last_seen_brt) + '</span>' : '') + '</div>';
     out += '<div class="ch-perf"><div class="perf">' + pHtml + '</div></div></div>';
     // v1.0.2: faixa "Atualização disponível" removida; os apps aparecem no modal do botão "↑ Atualizar (N)"
 
@@ -2998,7 +3089,7 @@ function tempColor(t){
     $("raToken").type = "password"; $("raTokShow").textContent = t("settings.show", "Mostrar");
     api("/api/remote/config", null, 10000).then(function(j){
       if(!j || !j.ok){ $("raList").textContent = (j && j.error) || "Não foi possível carregar os agentes remotos."; return; }
-      $("raUrl").value = j.push_url || "";
+      $("raUrl").value = String(j.push_url || "").replace(/\/api\/remote\/push\/?$/i, "").replace(/\/$/, "");
       $("raToken").value = j.token || "";
       var ag = j.agents || [];
       if(!ag.length){ $("raList").innerHTML = t("settings.noRemote", "Nenhum NAS remoto enviou dados ainda."); return; }

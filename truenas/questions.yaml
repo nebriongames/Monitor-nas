@@ -5,8 +5,6 @@ groups:
     description: Single panel user
   - name: Storage
     description: Persistent dataset mounted at /data
-  - name: Language
-    description: Default interface language
   - name: Permissions
     description: PUID and PGID for files created in /data
 
@@ -53,20 +51,6 @@ questions:
       type: hostpath
       required: true
       default: /mnt/tank/monitor-nas
-
-  - variable: default_language
-    label: Default language
-    group: Language
-    schema:
-      type: string
-      default: en
-      enum:
-        - value: en
-          description: English
-        - value: pt-BR
-          description: Portuguese (Brazil)
-        - value: es
-          description: Spanish
 
   - variable: puid
     label: PUID

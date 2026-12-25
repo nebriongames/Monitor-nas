@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Constants and config normalization for Monitor NAS 1.3.0."""
+"""Constants and config normalization for Monitor NAS 1.4.0."""
 from __future__ import annotations
 
 import ipaddress
@@ -19,6 +19,10 @@ MAX_PLUGIN_TABS_MAX = 5
 SERVERS_PER_ROW_DEFAULT = 3
 SERVERS_PER_ROW_MIN = 1
 SERVERS_PER_ROW_MAX = 3
+
+DEVICES_PER_ROW_DEFAULT = 4
+DEVICES_PER_ROW_MIN = 1
+DEVICES_PER_ROW_MAX = 6
 
 DEFAULT_SERVER_NAME = "Server"
 DEFAULT_PLUGINS: List[Dict[str, str]] = []
@@ -57,6 +61,10 @@ def clamp_servers_per_row(value: Any) -> int:
     return clamp_int(value, SERVERS_PER_ROW_DEFAULT, SERVERS_PER_ROW_MIN, SERVERS_PER_ROW_MAX)
 
 
+def clamp_devices_per_row(value: Any) -> int:
+    return clamp_int(value, DEVICES_PER_ROW_DEFAULT, DEVICES_PER_ROW_MIN, DEVICES_PER_ROW_MAX)
+
+
 def resolve_role(environ: Optional[dict] = None) -> str:
     """Legacy ROLE/MODE is accepted silently; every install runs the full panel."""
     env = environ if environ is not None else os.environ
@@ -83,7 +91,7 @@ def derive_node_id(environ: Optional[dict] = None, fallback_ip: str = "") -> str
     return "nas-local"
 
 
-def derive_node_name(environ: Optional[dict] = None, node_id: str = "") -> str:
+def derive_node_name(environ: Optional[dict] = None, node_id: str = "", fallback_ip: str = "") -> str:
     env = environ if environ is not None else os.environ
     name = (env.get("NODE_NAME") or env.get("NAS_NAME") or "").strip()
     if name:
@@ -359,9 +367,109 @@ def sanitize_push_destination(item: Any) -> Optional[Dict[str, str]]:
         return None
     if len(url) > 300 or len(key) > 256:
         return None
+    try:
+        url = normalize_mesh_target(url)
+    except ValueError:
+        return None
     name = str(item.get("name") or "").strip()[:80]
     dest_id = str(item.get("id") or "").strip()[:40]
     return {"id": dest_id, "name": name, "url": url, "agent_key": key}
+
+
+def current_listen_port(default: int = 9184) -> int:
+    try:
+        n = int(os.environ.get("PORT") or default)
+        if 1 <= n <= 65535:
+            return n
+    except (TypeError, ValueError):
+        pass
+    return default
+
+
+def display_mesh_url(url: str) -> str:
+    """UI-facing destination: never include /api/remote/push."""
+    raw = str(url or "").strip().rstrip("/")
+    suffix = "/api/remote/push"
+    while raw.lower().endswith(suffix):
+        raw = raw[: -len(suffix)].rstrip("/")
+    return raw
+
+
+def normalize_mesh_target(url: str, default_port: Optional[int] = None) -> str:
+    """Normalize a mesh destination to a full /api/remote/push URL.
+
+    Accepts raw IP, IP:port, WireGuard IP, domain, or a full URL.
+    Never produces //api/remote/push.
+    """
+    raw = str(url or "").strip()
+    if not raw:
+        raise ValueError("Destination URL/IP is required.")
+    port = int(default_port or current_listen_port())
+    raw = raw.replace("\\", "/").strip()
+    # Drop any repeated push suffix and trailing slashes before re-appending.
+    lowered = raw.lower()
+    suffix = "/api/remote/push"
+    while True:
+        trimmed = raw.rstrip("/")
+        if trimmed.lower().endswith(suffix):
+            raw = trimmed[: -len(suffix)]
+            continue
+        raw = trimmed
+        break
+    if not raw:
+        raise ValueError("Destination URL/IP is required.")
+
+    if "://" not in raw:
+        hostport = raw.split("/", 1)[0]
+        host = hostport
+        explicit_port = None
+        if hostport.startswith("[") and "]" in hostport:
+            host = hostport
+        elif hostport.count(":") == 1:
+            host, _, port_s = hostport.partition(":")
+            if port_s.isdigit():
+                explicit_port = int(port_s)
+        ip_ok = sanitize_ipv4(host)
+        if ip_ok:
+            use_port = explicit_port or port
+            raw = "http://%s:%d" % (ip_ok, use_port)
+        else:
+            if explicit_port:
+                raw = "https://%s:%d" % (host, explicit_port)
+            else:
+                raw = "https://%s" % hostport
+    else:
+        # Keep scheme/host; if it is a bare IP URL without a port, use the listen port.
+        try:
+            from urllib.parse import urlsplit, urlunsplit
+            parts = urlsplit(raw)
+            host = parts.hostname or ""
+            ip_ok = sanitize_ipv4(host)
+            if ip_ok and parts.port is None and (parts.scheme or "").lower() == "http":
+                netloc = "%s:%d" % (ip_ok, port)
+                raw = urlunsplit((parts.scheme, netloc, "", "", ""))
+            else:
+                raw = urlunsplit((parts.scheme, parts.netloc, "", "", ""))
+        except Exception:
+            raw = raw.rstrip("/")
+
+    raw = raw.rstrip("/")
+    while "//api/remote/push" in raw:
+        raw = raw.replace("//api/remote/push", "/api/remote/push")
+    if raw.lower().endswith(suffix):
+        return raw
+    return raw + suffix
+
+
+def normalize_push_url(url: str, default_port: int = 9184) -> str:
+    return normalize_mesh_target(url, default_port=default_port)
+
+
+def mesh_unregister_url(url: str, default_port: Optional[int] = None) -> str:
+    push = normalize_mesh_target(url, default_port=default_port)
+    if push.endswith("/api/remote/push"):
+        return push[: -len("/api/remote/push")] + "/api/remote/unregister"
+    return push.rstrip("/") + "/api/remote/unregister"
 
 
 def sanitize_push_destinations(raw: Any) -> List[Dict[str, str]]:
@@ -373,7 +481,7 @@ def sanitize_push_destinations(raw: Any) -> List[Dict[str, str]]:
         entry = sanitize_push_destination(item)
         if not entry:
             continue
-        key = entry["url"].rstrip("/").lower()
+        key = display_mesh_url(entry["url"]).lower()
         if key in seen:
             continue
         seen.add(key)
@@ -383,24 +491,6 @@ def sanitize_push_destinations(raw: Any) -> List[Dict[str, str]]:
         if len(out) >= 32:
             break
     return out
-
-
-def normalize_push_url(url: str, default_port: int = 9184) -> str:
-    raw = str(url or "").strip()
-    if not raw:
-        raise ValueError("Destination URL/IP is required.")
-    if "://" not in raw:
-        host = raw
-        if "/" in host:
-            host = host.split("/", 1)[0]
-        if re.match(r"^\d{1,3}(?:\.\d{1,3}){3}$", host):
-            raw = "http://%s:%d" % (host, default_port)
-        else:
-            raw = "https://%s" % raw
-    raw = raw.rstrip("/")
-    if raw.endswith("/api/remote/push"):
-        return raw
-    return raw + "/api/remote/push"
 
 
 def valid_username(name: Any) -> Optional[str]:
@@ -429,7 +519,7 @@ def exportable_config(cfg: dict) -> dict:
         dests.append({
             "id": d["id"],
             "name": d.get("name") or "",
-            "url": d["url"],
+            "url": display_mesh_url(d["url"]),
             "agent_key_configured": True,
         })
     out["push_destinations"] = dests
