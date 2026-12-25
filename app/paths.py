@@ -40,7 +40,7 @@ LOCALES_DIR = os.path.join(APP_DIR, "locales")
 BUNDLED_PLUGINS_DIR = os.path.join(REPO_ROOT, "plugins")
 AGENTS_DIR = os.path.join(APP_DIR, "agents")
 
-MONITOR_VERSION = os.environ.get("MONITOR_VERSION", "1.4.0")
+MONITOR_VERSION = os.environ.get("MONITOR_VERSION", "1.4.1")
 
 PLUGINS_README = """# Monitor NAS plugins
 

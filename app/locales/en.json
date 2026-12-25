@@ -72,7 +72,19 @@
     "mapTitle": "Scheme per server",
     "mapHint": "Optional. Without a choice, the server uses the automatic rotation of the 10 schemes.",
     "mapEmpty": "No dedicated server is visible yet.",
-    "auto": "Automatic"
+    "auto": "Automatic",
+    "names": {
+      "0": "White/Gray",
+      "1": "Rose",
+      "2": "Red",
+      "3": "Orange/Amber",
+      "4": "Lime",
+      "5": "Green",
+      "6": "Teal",
+      "7": "Blue",
+      "8": "Indigo",
+      "9": "Purple"
+    }
   },
   "home": {
     "dedicated": "Monitored Servers",
@@ -101,7 +113,10 @@
     "range": "Range",
     "system": "System",
     "scanned": "Scanned",
-    "portsSummary": "{total} ports · {system} System + {scanned} Scanned",
+    "portsSummary": "{total} Ports = {system} System + {scanned} Scanned",
+    "systemPortsOnly": "{n} System Ports",
+    "showSystemPorts": "+ {n} system ports",
+    "hideSystemPorts": "− hide {n} system ports",
     "portsFooter": "Ports",
     "remoteSection": "Remote NAS",
     "loadError": "Could not load the monitor",
@@ -154,7 +169,9 @@
     "name": "Name",
     "linkHint": "Choose the router or access point this device is connected to.",
     "linkSaved": "Link saved.",
-    "namePlaceholder": "Leave empty to use the automatic name"
+    "namePlaceholder": "Leave empty to use the automatic name",
+    "link": "Link / Router",
+    "scheme": "Color Scheme"
   },
   "settings": {
     "scanInterval": "Automatic check interval (minutes)",
@@ -173,6 +190,7 @@
     "pluginsTitle": "Plugins (Title + File)",
     "pluginsHint": "Files are loaded from /data/plugins/. Accepted extensions: .py and .html. Maximum 5 plugins.",
     "pluginAdd": "Add plugin",
+    "pluginTitle": "Title",
     "usersTitle": "Panel users",
     "userName": "username",
     "userPass": "password",
@@ -196,6 +214,10 @@
     "remoteHint": "NAS outside the local network send infos agent metrics to this URL using the token below. The token is secret.",
     "pushUrl": "Push URL",
     "copy": "Copy",
+    "copyAddress": "Copy Address",
+    "copyKey": "Copy Key",
+    "addressCopied": "Address copied.",
+    "keyCopied": "Key copied.",
     "show": "Show",
     "hide": "Hide",
     "copyToken": "Copy token",
@@ -229,7 +251,7 @@
     "incomingKey": "Incoming Agent Key",
     "incomingHint": "Copy this key into another Monitor NAS so it can send data here.",
     "accountTitle": "Account",
-    "accountHint": "Change the username or password used to sign in. ADMIN_PASS in the environment is applied again on the next restart.",
+    "accountHint": "Change the access username and/or password and click Update Account.",
     "accountUser": "Username",
     "accountCurrent": "Current password",
     "accountNew": "New password",

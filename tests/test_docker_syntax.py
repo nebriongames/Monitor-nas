@@ -75,7 +75,7 @@ def test_python_sources_compile():
 
 def test_truenas_catalog_files():
     app = (ROOT / "truenas" / "app.yaml").read_text(encoding="utf-8")
-    assert "1.4.0" in app
+    assert "1.4.1" in app
     assert "Self-hosted" in app or "self-hosted" in app.lower() or "panel" in app.lower()
     q = (ROOT / "truenas" / "questions.yaml").read_text(encoding="utf-8")
     assert "default_language" not in q

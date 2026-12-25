@@ -52,6 +52,8 @@ If `frontend()` is omitted or returns no HTML, the loader uses the sibling `<ste
 
 Plugin HTTP routes require an authenticated session. The frontend is loaded from `/plugins/<id>/frontend`.
 
+Plugins that append floating nodes to `document.body` or attach listeners to `document` / `window` should register a cleanup callback with `window.__monitorPluginCleanup(fn)` and also listen for the `monitor:plugin-unmount` event. The host panel calls those hooks when leaving the plugin tab, saving Settings, or removing the plugin.
+
 ## Controls
 
 - Title + File pairs in Settings (stored in `config.json`)

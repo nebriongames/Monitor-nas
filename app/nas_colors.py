@@ -111,6 +111,62 @@ def effective_color_map(cfg: Optional[dict] = None) -> Dict[str, int]:
         return {}
 
 
+def color_key(name: Any, ip: Any = "") -> str:
+    raw = str(name if name is not None else "").upper()
+    key = re.sub(r"[^A-Z0-9]", "", raw)
+    m = re.fullmatch(r"NAS0*(\d+)", key)
+    if m:
+        return "NAS" + str(int(m.group(1)))
+    return key or str(ip or "")
+
+
+def card_index(cfg: Optional[dict], name: Any, ip: Any = "") -> int:
+    """Same rotation used by the UI: mapped index, NAS number, then name hash."""
+    schemes = effective_schemes(cfg)
+    cmap = effective_color_map(cfg)
+    key = color_key(name, ip)
+    mapped = None
+    for cand in (ip, name, key):
+        if cand in (None, ""):
+            continue
+        if str(cand) in cmap:
+            mapped = cmap[str(cand)]
+            break
+        if cand in cmap:
+            mapped = cmap[cand]
+            break
+    if mapped is not None and mapped != "":
+        try:
+            n = int(mapped)
+        except (TypeError, ValueError):
+            n = -1
+        if 0 <= n < len(schemes):
+            return n
+    m = re.fullmatch(r"NAS(\d+)", key)
+    if m:
+        return (int(m.group(1)) - 1) % len(schemes)
+    h = 0
+    for ch in key:
+        h = (h * 31 + ord(ch)) & 0xFFFFFFFF
+    return h % len(schemes)
+
+
+def card_palette(cfg: Optional[dict], name: Any, ip: Any = "") -> Dict[str, Any]:
+    """Two hex colors of a NAS card, including user-customized palettes."""
+    schemes = effective_schemes(cfg)
+    idx = card_index(cfg, name, ip)
+    sc = schemes[idx] if 0 <= idx < len(schemes) else schemes[0]
+    bg = normalize_hex(sc.get("bg")) or DEFAULT_NAS_COLOR_SCHEMES[0]["bg"]
+    accent = normalize_hex(sc.get("accent")) or DEFAULT_NAS_COLOR_SCHEMES[0]["accent"]
+    return {
+        "index": idx,
+        "bg": bg,
+        "accent": accent,
+        "primary": bg,
+        "secondary": accent,
+    }
+
+
 def public_payload(cfg: Optional[dict] = None) -> dict:
     schemes = effective_schemes(cfg)
     cmap = effective_color_map(cfg)

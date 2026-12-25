@@ -43,7 +43,7 @@ DATA_DIR = os.path.abspath(os.environ.get("DATA_DIR", "/data"))
 CONFIG_DIR = os.path.join(DATA_DIR, "config")
 HISTORY_DIR = os.path.join(DATA_DIR, "history")
 # BSL-43: versão do sistema Monitor NAS (exibida no cabeçalho e no card do host)
-MONITOR_VERSION = os.environ.get("MONITOR_VERSION", "1.4.0")
+MONITOR_VERSION = os.environ.get("MONITOR_VERSION", "1.4.1")
 CONFIG_PATH = os.path.join(CONFIG_DIR, "config.json")
 LAST_SCAN_PATH = os.path.join(HISTORY_DIR, "last_scan.json")
 INDEX_PATH = os.path.join(APP_DIR, "index.html")
@@ -7116,6 +7116,62 @@ def _remote_clean_port(p):
     return out
 
 
+def _remote_clean_hex(value):
+    s = str(value or "").strip()
+    if re.fullmatch(r"[0-9a-fA-F]{6}", s):
+        s = "#" + s
+    if re.fullmatch(r"#[0-9a-fA-F]{6}", s):
+        return s.lower()
+    return None
+
+
+def _remote_clean_colors(raw):
+    if not isinstance(raw, dict):
+        return None
+    bg = _remote_clean_hex(raw.get("bg") or raw.get("primary"))
+    accent = _remote_clean_hex(raw.get("accent") or raw.get("secondary"))
+    if not bg or not accent:
+        return None
+    out = {"bg": bg, "accent": accent, "primary": bg, "secondary": accent}
+    try:
+        idx = int(raw.get("index"))
+        if 0 <= idx <= 9:
+            out["index"] = idx
+    except (TypeError, ValueError):
+        pass
+    return out
+
+
+def _remote_clean_free(raw):
+    if not isinstance(raw, dict):
+        return None
+    start = _remote_int(raw.get("start"), 1, 65535)
+    end = _remote_int(raw.get("end"), 1, 65535)
+    if not start or not end or start > end:
+        return None
+    used = []
+    for p in (raw.get("used") or [])[:4000]:
+        n = _remote_int(p, 1, 65535)
+        if n:
+            used.append(n)
+    free = []
+    for p in (raw.get("free") or [])[:4000]:
+        n = _remote_int(p, 1, 65535)
+        if n:
+            free.append(n)
+    total = _remote_int(raw.get("total"), 0, 65535) or (end - start + 1)
+    return {
+        "start": start,
+        "end": end,
+        "total": total,
+        "free_count": _remote_int(raw.get("free_count"), 0, 65535) or len(free),
+        "used_count": _remote_int(raw.get("used_count"), 0, 65535) or len(used),
+        "free": free,
+        "used": sorted(set(used)),
+        "reliable": bool(raw.get("reliable", True)),
+    }
+
+
 def _remote_clean_extra(body):
     """Sanitiza os campos opcionais enviados pelo agente remoto (portas, Docker, ZFS, apps)."""
     ex = {}
@@ -7127,6 +7183,37 @@ def _remote_clean_extra(body):
             lst = [x for x in (_remote_clean_port(p) for p in v[:600]) if x]
             lst.sort(key=lambda x: (x["port"], x["proto"]))
             ex[key] = lst
+    spec = body.get("ports_spec")
+    if spec not in (None, ""):
+        has = True
+        ex["ports_spec"] = _remote_clean_str(spec, 400)
+    cfg_ports = body.get("configured_ports")
+    if isinstance(cfg_ports, list):
+        has = True
+        clean_ports = []
+        for p in cfg_ports[:4000]:
+            n = _remote_int(p, 1, 65535)
+            if n and n not in clean_ports:
+                clean_ports.append(n)
+        ex["configured_ports"] = clean_ports
+    free = _remote_clean_free(body.get("free"))
+    if free:
+        has = True
+        ex["free"] = free
+    colors = _remote_clean_colors(body.get("colors") or body.get("palette"))
+    if colors:
+        has = True
+        ex["colors"] = colors
+        ex["palette"] = {"bg": colors["bg"], "accent": colors["accent"],
+                         "primary": colors["bg"], "secondary": colors["accent"]}
+    br = body.get("ports_breakdown")
+    if isinstance(br, dict):
+        has = True
+        ex["ports_breakdown"] = {
+            "total": _remote_int(br.get("total"), 0, 100000) or 0,
+            "system": _remote_int(br.get("system"), 0, 100000) or 0,
+            "scanned": _remote_int(br.get("scanned"), 0, 100000) or 0,
+        }
     v = body.get("docker_summary")
     if isinstance(v, dict):
         has = True
@@ -9330,6 +9417,12 @@ class Handler(BaseHTTPRequestHandler):
                         _apply_servers_to_cfg(cfg, servers)
                     save_config(cfg)
                     _audit("alias_update", sess["username"], ip, "ip=%s" % target_ip)
+                    if changed_srv or target_ip == LOCAL_IP:
+                        try:
+                            import mesh
+                            mesh.push_once(__import__(__name__), mesh.load_destinations(CONFIG_DIR))
+                        except Exception as e:
+                            log("mesh push após rename:", type(e).__name__, str(e)[:120])
                 elif kind == "port":
                     target_ip = str(b.get("ip") or "").strip()
                     try:
@@ -9537,7 +9630,20 @@ class Handler(BaseHTTPRequestHandler):
                     mesh.unregister_destinations(__import__(__name__), removed_dests, timeout=3.0)
                 except Exception as e:
                     log("mesh unregister:", type(e).__name__, str(e)[:120])
-            if "push_destinations" in b:
+            needs_scan = any(k in b for k in ("servers", "ip_ranges", "extra_ports", "nas_color_schemes", "nas_color_map", "restore_nas_colors"))
+            needs_push = needs_scan or ("push_destinations" in b) or ("servers" in b)
+            if needs_scan:
+                def _scan_then_push():
+                    try:
+                        scan_once("config")
+                    except Exception as e:
+                        log("scan após salvar:", type(e).__name__, str(e)[:120])
+                    try:
+                        mesh.push_once(__import__(__name__), mesh.load_destinations(CONFIG_DIR))
+                    except Exception as e:
+                        log("mesh push após scan:", type(e).__name__, str(e)[:120])
+                threading.Thread(target=_scan_then_push, daemon=True, name="scan-mesh-save").start()
+            if needs_push:
                 try:
                     mesh.push_once(__import__(__name__), mesh.load_destinations(CONFIG_DIR))
                 except Exception as e:
@@ -10340,37 +10446,69 @@ def _env_admin_password():
     return (os.environ.get("ADMIN_PASS") or os.environ.get("ADMIN_PASSWORD") or "")
 
 
+def _env_admin_user():
+    return (os.environ.get("ADMIN_USER") or "").strip()
+
+
+def _env_pass_sha256(pwd=None):
+    raw = _env_admin_password() if pwd is None else str(pwd or "")
+    if not raw:
+        return ""
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def _store_env_fingerprint(auth, user_env=None, pass_fp=None):
+    if not isinstance(auth, dict):
+        return auth
+    auth["env_user"] = _env_admin_user() if user_env is None else str(user_env or "")
+    auth["env_pass_sha256"] = _env_pass_sha256() if pass_fp is None else str(pass_fp or "")
+    return auth
+
+
 def _sync_admin_from_env():
-    """If ADMIN_PASS / ADMIN_PASSWORD is set, refresh the stored hash (and ADMIN_USER)."""
+    """Apply ADMIN_USER / ADMIN_PASS only on first boot fingerprint miss-change.
+
+    Settings changes persist across restarts while the env values stay the same.
+    Editing ADMIN_PASS or ADMIN_USER and restarting still resets the login.
+    """
     pwd = _env_admin_password()
-    user_env = (os.environ.get("ADMIN_USER") or "").strip()
-    if not pwd and not user_env:
-        return
+    user_env = _env_admin_user()
     auth = _load_auth()
     if not auth:
         return
+    stored_user = auth.get("env_user")
+    stored_fp = auth.get("env_pass_sha256")
+    current_fp = _env_pass_sha256(pwd)
+    if stored_user is None and stored_fp is None:
+        # Upgrade from a previous version: record the current env fingerprint
+        # without overwriting credentials changed in Settings.
+        _store_env_fingerprint(auth, user_env, current_fp)
+        _save_auth(auth)
+        return
+    user_changed = str(stored_user or "") != str(user_env or "")
+    pass_changed = str(stored_fp or "") != str(current_fp or "")
+    if not user_changed and not pass_changed:
+        return
     users = dict(auth.get("users") or {})
     if not users:
+        _store_env_fingerprint(auth, user_env, current_fp)
+        _save_auth(auth)
         return
     current_key = next(iter(users.keys()))
     rec = dict(users.get(current_key) or {})
-    changed = False
     if user_env and runtime_cfg.valid_username(user_env) and user_env != current_key:
         rec["username"] = user_env
         users = {user_env: rec}
         current_key = user_env
-        changed = True
     if pwd:
-        if not _verify_password(rec, pwd):
-            hashed = _hash_password(pwd)
-            hashed["role"] = rec.get("role") or "admin"
-            hashed["username"] = rec.get("username") or current_key
-            users[current_key] = hashed
-            changed = True
-    if changed:
-        auth["users"] = users
-        _save_auth(auth)
-        log("auth: credenciais sincronizadas a partir de ADMIN_USER/ADMIN_PASS")
+        hashed = _hash_password(pwd)
+        hashed["role"] = rec.get("role") or "admin"
+        hashed["username"] = rec.get("username") or current_key
+        users[current_key] = hashed
+    auth["users"] = users
+    _store_env_fingerprint(auth, user_env, current_fp)
+    _save_auth(auth)
+    log("auth: credenciais sincronizadas a partir de ADMIN_USER/ADMIN_PASS")
 
 
 def _update_account(current_username, new_username=None, current_password=None, new_password=None):
@@ -10427,6 +10565,7 @@ def _ensure_auth_file():
         "n": 16384, "r": 8, "p": 1, "role": "admin",
     }
     data = {"session_secret": secrets.token_hex(32), "users": {user: rec}}
+    _store_env_fingerprint(data, user if not _env_admin_user() else _env_admin_user(), _env_pass_sha256())
     os.makedirs(CONFIG_DIR, exist_ok=True)
     tmp = AUTH_PATH + ".tmp"
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)

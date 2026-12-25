@@ -348,4 +348,4 @@ def test_i18n_key_parity_and_ui_markers():
     assert 'data-i18n="home.dedicated"' in html
     assert "Monitored Servers" in html
     assert 'class="unmon"' in html
-    assert "v1.4.0" in html
+    assert "v1.4.1" in html

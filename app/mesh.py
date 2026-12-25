@@ -22,6 +22,7 @@ from runtime_cfg import (
 )
 
 PUSH_INTERVAL_SEC = float(os.environ.get("MESH_PUSH_INTERVAL", os.environ.get("PUSH_INTERVAL", "60")))
+SYS_PORTS = {22, 23, 53, 80, 111, 123, 137, 138, 139, 323, 443, 445, 631, 1900, 3702, 5353, 5357, 6000, 6999, 7465}
 _lock = threading.RLock()
 _status: Dict[str, Any] = {"last_push_at": None, "last_error": None, "destinations": {}}
 _started = False
@@ -107,27 +108,89 @@ def build_push_payload(server_mod) -> dict:
             break
     nas_id = derive_node_id(fallback_ip=local_ip)
     ports = []
+    ports_spec = ""
+    configured_ports = []
+    free = None
+    host_snap = {}
     try:
         st = server_mod.build_state(authenticated=True)
         for h in st.get("hosts") or []:
             if h.get("ip") == local_ip:
+                host_snap = h
+                ports_spec = str(h.get("ports_spec") or "")
+                if isinstance(h.get("free"), dict):
+                    free = h.get("free")
                 for p in h.get("ports") or []:
-                    ports.append({
+                    if not isinstance(p, dict):
+                        continue
+                    rec = {
                         "port": p.get("port"),
                         "proto": p.get("proto") or "TCP",
                         "name": p.get("name") or "",
-                    })
+                        "source": p.get("source") or "",
+                        "tcp": bool(p.get("tcp", True)),
+                        "udp": bool(p.get("udp")),
+                    }
+                    if p.get("title"):
+                        rec["title"] = p.get("title")
+                    if p.get("label"):
+                        rec["label"] = p.get("label")
+                    if p.get("docker"):
+                        rec["docker"] = p.get("docker")
+                    if p.get("app_name"):
+                        rec["app_name"] = p.get("app_name")
+                        rec["upgrade_available"] = bool(p.get("upgrade_available"))
+                    ports.append(rec)
                 break
     except Exception:
         ports = []
-    version = getattr(server_mod, "MONITOR_VERSION", "1.4.0")
+        host_snap = {}
+    try:
+        configured_ports = list(server_mod.ports_for_ip(cfg, local_ip) or [])
+    except Exception:
+        configured_ports = []
+    if not ports_spec:
+        for s in servers:
+            if s.get("local") or s.get("ip") == local_ip:
+                ports_spec = str(s.get("ports") or "")
+                break
+    colors = {}
+    try:
+        import nas_colors
+        colors = nas_colors.card_palette(cfg, name, local_ip)
+    except Exception:
+        colors = {}
+    sys_n = 0
+    scan_n = 0
+    spec_set = set()
+    for p in configured_ports:
+        try:
+            spec_set.add(int(p))
+        except (TypeError, ValueError):
+            pass
+    for p in ports:
+        try:
+            port = int(p.get("port"))
+        except (TypeError, ValueError):
+            scan_n += 1
+            continue
+        in_spec = port in spec_set
+        is_sys = (not in_spec) and (
+            port in SYS_PORTS
+            or str(p.get("source") or "") in ("padrao", "desconhecido")
+        ) and not p.get("docker") and not p.get("app_name") and not p.get("label")
+        if is_sys:
+            sys_n += 1
+        else:
+            scan_n += 1
+    version = getattr(server_mod, "MONITOR_VERSION", "1.4.1")
     snap = dict(snap)
     snap.setdefault("agent_version", version)
     snap.setdefault("hostname", name)
     if local_ip:
         snap.setdefault("ip", local_ip)
         snap.setdefault("local_ip", local_ip)
-    return {
+    payload = {
         "nas_id": nas_id,
         "nas_name": name,
         "nas_ip": local_ip,
@@ -136,8 +199,23 @@ def build_push_payload(server_mod) -> dict:
         "metrics": snap,
         "agent_version": version,
         "ports": ports,
+        "ports_spec": ports_spec,
+        "configured_ports": configured_ports,
+        "ports_breakdown": {
+            "total": sys_n + scan_n,
+            "system": sys_n,
+            "scanned": scan_n,
+        },
         "fresh": True,
     }
+    if isinstance(free, dict):
+        payload["free"] = free
+    if colors:
+        payload["colors"] = colors
+        payload["palette"] = {"bg": colors.get("bg"), "accent": colors.get("accent"),
+                              "primary": colors.get("primary") or colors.get("bg"),
+                              "secondary": colors.get("secondary") or colors.get("accent")}
+    return payload
 
 
 def classify_push_error(exc: BaseException) -> str:
@@ -166,7 +244,7 @@ def _post(url: str, key: str, payload: dict, timeout: float = 12.0) -> dict:
             "Content-Type": "application/json",
             "Authorization": "Bearer " + key,
             "X-Agent-Token": key,
-            "User-Agent": "MonitorNAS-Mesh/1.4.0",
+            "User-Agent": "MonitorNAS-Mesh/1.4.1",
         },
     )
     ctx = ssl._create_unverified_context()
