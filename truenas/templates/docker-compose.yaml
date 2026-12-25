@@ -6,10 +6,9 @@ services:
     network_mode: host
     environment:
       PORT: "{{ values.port | default(9184) }}"
-      DEFAULT_LANGUAGE: {{ values.default_language | default("en") }}
       TZ: {{ values.tz | default("UTC") }}
       ADMIN_USER: {{ values.admin_user | default("admin") }}
-      ADMIN_PASSWORD: {{ values.admin_password | default("") }}
+      ADMIN_PASS: {{ values.admin_password | default("") }}
       PUID: "{{ values.puid | default(568) }}"
       PGID: "{{ values.pgid | default(568) }}"
     volumes:

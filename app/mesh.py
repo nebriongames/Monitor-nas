@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import socket
 import ssl
 import threading
 import time
@@ -14,7 +15,9 @@ from typing import Any, Callable, Dict, List, Optional
 from runtime_cfg import (
     derive_node_id,
     derive_node_name,
-    normalize_push_url,
+    display_mesh_url,
+    mesh_unregister_url,
+    normalize_mesh_target,
     sanitize_push_destinations,
 )
 
@@ -58,15 +61,27 @@ def save_destinations(config_dir: str, items: Any) -> List[Dict[str, str]]:
     return clean
 
 
-def public_destinations(items: List[Dict[str, str]]) -> List[Dict[str, Any]]:
+def public_destinations(items: List[Dict[str, str]], status: Optional[dict] = None) -> List[Dict[str, Any]]:
+    status = status if isinstance(status, dict) else status_snapshot()
+    dest_status = status.get("destinations") if isinstance(status.get("destinations"), dict) else {}
     out = []
     for d in items:
-        out.append({
+        rec = {
             "id": d.get("id"),
             "name": d.get("name") or "",
-            "url": d.get("url"),
+            "url": display_mesh_url(d.get("url") or ""),
             "agent_key_configured": bool(d.get("agent_key")),
-        })
+        }
+        st = dest_status.get(d.get("id") or "") or dest_status.get(d.get("url") or "") or {}
+        if isinstance(st, dict) and st:
+            rec["last_push"] = {
+                "ok": bool(st.get("ok")),
+                "status": st.get("status"),
+                "error": st.get("error"),
+                "at": st.get("at"),
+                "at_iso": st.get("at_iso"),
+            }
+        out.append(rec)
     return out
 
 
@@ -105,19 +120,40 @@ def build_push_payload(server_mod) -> dict:
                 break
     except Exception:
         ports = []
-    version = getattr(server_mod, "MONITOR_VERSION", "1.3.0")
+    version = getattr(server_mod, "MONITOR_VERSION", "1.4.0")
     snap = dict(snap)
     snap.setdefault("agent_version", version)
     snap.setdefault("hostname", name)
+    if local_ip:
+        snap.setdefault("ip", local_ip)
+        snap.setdefault("local_ip", local_ip)
     return {
         "nas_id": nas_id,
         "nas_name": name,
+        "nas_ip": local_ip,
+        "local_ip": local_ip,
         "site": "LAN",
         "metrics": snap,
         "agent_version": version,
         "ports": ports,
-        "fresh": False,
+        "fresh": True,
     }
+
+
+def classify_push_error(exc: BaseException) -> str:
+    if isinstance(exc, socket.timeout) or isinstance(exc, TimeoutError):
+        return "timeout"
+    reason = getattr(exc, "reason", None)
+    text = str(reason or exc or "").lower()
+    if "timed out" in text or "timeout" in text:
+        return "timeout"
+    if "connection refused" in text or "errno 111" in text or "[errno 111]" in text:
+        return "connection refused"
+    if "name or service not known" in text or "nodename nor servname" in text:
+        return "host not found"
+    if "network is unreachable" in text:
+        return "network unreachable"
+    return str(exc)[:160] or type(exc).__name__
 
 
 def _post(url: str, key: str, payload: dict, timeout: float = 12.0) -> dict:
@@ -130,7 +166,7 @@ def _post(url: str, key: str, payload: dict, timeout: float = 12.0) -> dict:
             "Content-Type": "application/json",
             "Authorization": "Bearer " + key,
             "X-Agent-Token": key,
-            "User-Agent": "MonitorNAS-Mesh/1.3.0",
+            "User-Agent": "MonitorNAS-Mesh/1.4.0",
         },
     )
     ctx = ssl._create_unverified_context()
@@ -151,7 +187,22 @@ def _post(url: str, key: str, payload: dict, timeout: float = 12.0) -> dict:
             data = {"ok": False, "error": raw[:160]}
         data["_status"] = e.code
         data["ok"] = False
+        if e.code in (401, 403) and not data.get("error"):
+            data["error"] = "auth failed"
+        elif e.code in (401, 403):
+            data["error"] = "auth failed"
         return data
+
+
+def _stamp_result(ok: bool, status=None, error=None) -> dict:
+    now = time.time()
+    return {
+        "ok": bool(ok),
+        "status": status,
+        "error": error,
+        "at": now,
+        "at_iso": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now)),
+    }
 
 
 def push_once(server_mod, destinations: Optional[List[Dict[str, str]]] = None) -> dict:
@@ -160,22 +211,45 @@ def push_once(server_mod, destinations: Optional[List[Dict[str, str]]] = None) -
     payload = build_push_payload(server_mod)
     results = {}
     last_error = None
+    port = int(getattr(server_mod, "PORT", 9184) or 9184)
     for d in dests:
+        dest_id = d.get("id") or d.get("url")
         try:
-            url = normalize_push_url(d["url"], default_port=int(getattr(server_mod, "PORT", 9184) or 9184))
+            url = normalize_mesh_target(d["url"], default_port=port)
             resp = _post(url, d["agent_key"], payload)
             ok = bool(resp.get("ok", resp.get("_status") == 200))
-            results[d.get("id") or d["url"]] = {"ok": ok, "status": resp.get("_status"), "error": resp.get("error")}
+            err = None if ok else (resp.get("error") or ("HTTP %s" % resp.get("_status")))
+            if not ok and resp.get("_status") in (401, 403):
+                err = "auth failed"
+            results[dest_id] = _stamp_result(ok, resp.get("_status"), err)
             if not ok:
-                last_error = resp.get("error") or ("HTTP %s" % resp.get("_status"))
+                last_error = err
         except Exception as e:
-            last_error = str(e)[:160]
-            results[d.get("id") or d.get("url")] = {"ok": False, "error": last_error}
+            last_error = classify_push_error(e)
+            results[dest_id] = _stamp_result(False, None, last_error)
     with _lock:
         _status["last_push_at"] = time.time()
         _status["last_error"] = last_error
         _status["destinations"] = results
     return {"ok": last_error is None, "results": results, "error": last_error}
+
+
+def unregister_destinations(server_mod, destinations: List[Dict[str, str]], timeout: float = 3.0) -> dict:
+    payload = build_push_payload(server_mod)
+    payload["unregister"] = True
+    results = {}
+    port = int(getattr(server_mod, "PORT", 9184) or 9184)
+    for d in destinations or []:
+        dest_id = d.get("id") or d.get("url")
+        try:
+            url = mesh_unregister_url(d["url"], default_port=port)
+            resp = _post(url, d["agent_key"], payload, timeout=timeout)
+            ok = bool(resp.get("ok", resp.get("_status") == 200))
+            err = None if ok else (resp.get("error") or ("HTTP %s" % resp.get("_status")))
+            results[dest_id] = _stamp_result(ok, resp.get("_status"), err)
+        except Exception as e:
+            results[dest_id] = _stamp_result(False, None, classify_push_error(e))
+    return {"ok": True, "results": results}
 
 
 def status_snapshot() -> dict:
@@ -191,7 +265,7 @@ def start_pusher(server_mod, log: Optional[Callable] = None) -> None:
     log = log or (lambda *a: None)
 
     def loop():
-        time.sleep(8)
+        time.sleep(2)
         while True:
             try:
                 dests = load_destinations(getattr(server_mod, "CONFIG_DIR", "/data/config"))

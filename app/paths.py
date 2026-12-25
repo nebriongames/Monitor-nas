@@ -2,7 +2,8 @@
 """Persistent paths for Monitor NAS.
 
 All mutable files live under DATA_DIR (default /data):
-  config/   — config.json, auth.json, telegram.json, remote_agents.json, ...
+  config/   — config.json, auth.json, remote_agents.json, ...
+  telegram.json — Telegram bot credentials (never exported)
   plugins/  — .html plugins or .py (+ optional sibling .html)
   history/  — temp_daily.json, cpu_temp_history.json, last_scan.json
 """
@@ -23,7 +24,7 @@ HISTORY_DIR = os.path.join(DATA_DIR, "history")
 CONFIG_PATH = os.path.join(CONFIG_DIR, "config.json")
 AUTH_PATH = os.path.join(CONFIG_DIR, "auth.json")
 AUDIT_LOG_PATH = os.path.join(CONFIG_DIR, "auth_audit.log")
-TELEGRAM_PATH = os.path.join(CONFIG_DIR, "telegram.json")
+TELEGRAM_PATH = os.path.join(DATA_DIR, "telegram.json")
 TELEGRAM_STATE_PATH = os.path.join(CONFIG_DIR, "telegram_state.json")
 REMOTE_AGENTS_PATH = os.path.join(CONFIG_DIR, "remote_agents.json")
 REMOTE_NAS_PATH = os.path.join(CONFIG_DIR, "remote_nas.json")
@@ -39,7 +40,7 @@ LOCALES_DIR = os.path.join(APP_DIR, "locales")
 BUNDLED_PLUGINS_DIR = os.path.join(REPO_ROOT, "plugins")
 AGENTS_DIR = os.path.join(APP_DIR, "agents")
 
-MONITOR_VERSION = os.environ.get("MONITOR_VERSION", "1.3.0")
+MONITOR_VERSION = os.environ.get("MONITOR_VERSION", "1.4.0")
 
 PLUGINS_README = """# Monitor NAS plugins
 
@@ -117,7 +118,7 @@ def refresh_from_env() -> None:
     CONFIG_PATH = os.path.join(CONFIG_DIR, "config.json")
     AUTH_PATH = os.path.join(CONFIG_DIR, "auth.json")
     AUDIT_LOG_PATH = os.path.join(CONFIG_DIR, "auth_audit.log")
-    TELEGRAM_PATH = os.path.join(CONFIG_DIR, "telegram.json")
+    TELEGRAM_PATH = os.path.join(DATA_DIR, "telegram.json")
     TELEGRAM_STATE_PATH = os.path.join(CONFIG_DIR, "telegram_state.json")
     REMOTE_AGENTS_PATH = os.path.join(CONFIG_DIR, "remote_agents.json")
     REMOTE_NAS_PATH = os.path.join(CONFIG_DIR, "remote_nas.json")
@@ -180,6 +181,7 @@ def bootstrap(data_dir: Optional[str] = None) -> str:
             "scan_interval_min": SCAN_INTERVAL_MIN_DEFAULT,
             "max_plugin_tabs": MAX_PLUGIN_TABS,
             "servers_per_row": SERVERS_PER_ROW_DEFAULT,
+            "devices_per_row": 4,
             "plugins": [dict(x) for x in DEFAULT_PLUGINS],
             "monitored_devices": [],
             "push_destinations": [],
@@ -202,9 +204,31 @@ def bootstrap(data_dir: Optional[str] = None) -> str:
                 cfg["servers"] = []
             if "servers_per_row" not in cfg:
                 cfg["servers_per_row"] = 3
+            if "devices_per_row" not in cfg:
+                cfg["devices_per_row"] = 4
             _write_json(CONFIG_PATH, cfg, mode=0o644)
 
+    _migrate_telegram_path()
     return DATA_DIR
+
+
+def _migrate_telegram_path() -> None:
+    """Move legacy /data/config/telegram.json to /data/telegram.json."""
+    legacy = os.path.join(CONFIG_DIR, "telegram.json")
+    if os.path.isfile(TELEGRAM_PATH) or not os.path.isfile(legacy):
+        return
+    try:
+        os.replace(legacy, TELEGRAM_PATH)
+        os.chmod(TELEGRAM_PATH, 0o600)
+    except OSError:
+        try:
+            with open(legacy, "r", encoding="utf-8") as src:
+                data = src.read()
+            with open(TELEGRAM_PATH, "w", encoding="utf-8") as dst:
+                dst.write(data)
+            os.chmod(TELEGRAM_PATH, 0o600)
+        except OSError:
+            pass
 
 
 def apply_to_server(mod) -> None:

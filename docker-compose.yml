@@ -11,10 +11,10 @@ services:
     restart: unless-stopped
     environment:
       PORT: "9184"
-      DEFAULT_LANGUAGE: en
       TZ: UTC
       ADMIN_USER: admin
-      # ADMIN_PASSWORD: set in the environment, never in the repository
+      # ADMIN_PASS: set in the environment, never in the repository
+      # ADMIN_PASSWORD remains accepted for backward compatibility
       PUID: "568"
       PGID: "568"
     volumes:
