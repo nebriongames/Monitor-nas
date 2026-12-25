@@ -15,7 +15,7 @@ docker compose up -d
 
 `network_mode: host` lets the panel scan the LAN and reach TrueNAS at `https://127.0.0.1`. Mount `/sys:/sys:ro` to read sensors, disks and interfaces.
 
-On first boot the panel detects the host LAN IP, registers this machine as **Server** with no ports yet, and creates a single user from `ADMIN_USER` / `ADMIN_PASS`. `ADMIN_PASSWORD` is still accepted. If the password is omitted, an initial password is written to the container log. Changing `ADMIN_PASS` and restarting updates the login immediately; username and password can still be changed in Settings.
+On first boot the panel detects the host LAN IP, registers this machine as **Server** with no ports yet, and creates a single user from `ADMIN_USER` / `ADMIN_PASS`. `ADMIN_PASSWORD` is still accepted. If the password is omitted, an initial password is written to the container log. Username and password changed in Settings persist across container restarts. Editing `ADMIN_PASS` or `ADMIN_USER` in the YAML and restarting applies the new credentials.
 
 Add servers one by one in **Settings** (name, IP, and **Ports** such as `9700-9799, 11500, 10450, 21000-21010`). Device discovery also lives in Settings.
 
@@ -36,7 +36,7 @@ The default YAML only needs `PORT`, `TZ`, `ADMIN_USER`, `ADMIN_PASS`, `PUID`, `P
 
 ## Temperature and alerts
 
-CPU temperature is the average of the cores. The host stores one sample per minute and sends Telegram after **3 consecutive readings above 59 °C**. Telegram Bot Token, Chat ID(s), enable toggle and test message are configured in Settings and stored in `/data/telegram.json`. Cards show daily min/max and a version badge (`v1.4.0`).
+CPU temperature is the average of the cores. The host stores one sample per minute and sends Telegram after **3 consecutive readings above 59 °C**. Telegram Bot Token, Chat ID(s), enable toggle and test message are configured in Settings and stored in `/data/telegram.json`. Cards show daily min/max and a version badge (`v1.4.1`).
 
 NAS cards use 10 unified palettes (indexes 0–9): white/gray, rose/pink, red, orange/amber, lime, green, teal, blue, indigo and purple. A numbered NAS uses `(n - 1) % 10`. Every palette can be edited in Settings, with restore-to-defaults.
 

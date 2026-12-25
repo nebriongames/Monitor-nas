@@ -413,14 +413,19 @@ dialog{
 .disc-item .meta{margin:0}
 .user-edit .r{grid-template-columns:1fr auto}
 .color-schemes{display:flex;flex-direction:column;gap:6px;margin-top:4px}
-.color-row{display:grid;grid-template-columns:28px 1fr 1fr;gap:8px;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:rgba(6,10,20,.35)}
+.color-row{display:grid;grid-template-columns:28px minmax(120px,auto) 1fr 1fr;gap:8px;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:rgba(6,10,20,.35)}
 .color-row .sw{width:22px;height:22px;border-radius:6px;border:1px solid rgba(255,255,255,.18)}
 .color-pair{display:flex;align-items:center;gap:6px;min-width:0}
 .color-pair input[type=color]{width:34px;height:28px;padding:0;border:1px solid var(--line2);border-radius:7px;background:transparent;cursor:pointer}
 .color-pair input[type=text]{flex:1;min-width:0;font:inherit;font-size:12px;padding:5px 7px;border-radius:7px;border:1px solid var(--line);background:#0b1426;color:var(--txt)}
 .color-map{display:flex;flex-direction:column;gap:6px;margin-top:4px}
-.color-map .r{display:grid;grid-template-columns:1fr 140px;gap:8px;align-items:center}
-.color-map select{font:inherit;font-size:12px;padding:5px 7px;border-radius:7px;border:1px solid var(--line);background:#0b1426;color:var(--txt)}
+.color-map .r{display:grid;grid-template-columns:1fr minmax(220px,1.4fr);gap:8px;align-items:center}
+.color-map select,.scheme-select{font:inherit;font-size:12px;padding:5px 7px;border-radius:7px;border:1px solid var(--line);background:#0b1426;color:var(--txt)}
+.scheme-pick{display:flex;align-items:center;gap:8px;min-width:0}
+.scheme-pick select{flex:1;min-width:0}
+.scheme-pill{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border-radius:999px;border:1px solid rgba(255,255,255,.16);font-size:11px;font-weight:700;white-space:nowrap}
+.scheme-dot{width:10px;height:10px;border-radius:50%;border:1px solid rgba(255,255,255,.35);flex:0 0 auto}
+.color-row .scheme-name{font-size:12px;font-weight:700;color:#dbe7fb;white-space:nowrap}
 .color-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
 dialog::backdrop{background:rgba(3,7,18,.72);backdrop-filter:blur(4px)}
 .dlg{padding:18px 20px;display:flex;flex-direction:column;gap:8px}
@@ -593,7 +598,7 @@ body > dialog{z-index:100}
       <div class="brand-txt">
         <div class="title-row">
           <h1>Monitor NAS</h1>
-          <span class="ver-pill" id="monVer" title="Monitor NAS version">v1.4.0</span>
+          <span class="ver-pill" id="monVer" title="Monitor NAS version">v1.4.1</span>
           <span class="ro-pill" id="roPill" data-i18n="nav.readonly">Somente leitura</span>
         </div>
         <div class="sub" id="sub">Carregando…</div>
@@ -725,9 +730,14 @@ body > dialog{z-index:100}
   <h3 id="dvTitle">Editar dispositivo</h3>
   <label for="dvName" data-i18n="device.name">Nome</label>
   <input type="text" id="dvName" maxlength="80" data-i18n-placeholder="device.namePlaceholder" placeholder="Leave empty to use the automatic name">
-  <label for="dvParent" data-i18n="device.connectedTo">Conectado em</label>
+  <label for="dvParent" data-i18n="device.link">Vínculo</label>
   <select id="dvParent"></select>
   <div class="meta" id="dvHint" data-i18n="device.linkHint">Escolha o roteador ou ponto de acesso onde este aparelho está ligado.</div>
+  <label for="dvScheme" data-i18n="device.scheme">Esquema</label>
+  <div class="scheme-pick">
+    <select id="dvScheme" class="scheme-select"></select>
+    <span class="scheme-pill" id="dvSchemePreview"></span>
+  </div>
   <div class="row"><button value="cancel" data-i18n="common.cancel">Cancelar</button><button class="primary" value="ok" id="dvOk" data-i18n="common.save">Salvar</button></div>
 </form></dialog>
 
@@ -767,7 +777,7 @@ body > dialog{z-index:100}
   <input type="hidden" id="cfgPorts" value="">
   <div class="meta hidden" id="cfgEff"></div>
   <label style="margin-top:10px" data-i18n="settings.accountTitle">Account</label>
-  <div class="meta" data-i18n="settings.accountHint">Change the username or password used to sign in. ADMIN_PASS in the environment is applied again on the next restart.</div>
+  <div class="meta" data-i18n="settings.accountHint">Change the access username and/or password and click Update Account.</div>
   <div class="cfg-inline">
     <input type="text" id="cfgAccountUser" maxlength="40" data-i18n-placeholder="settings.accountUser" placeholder="Username" autocomplete="username">
     <input type="password" id="cfgAccountCur" maxlength="128" data-i18n-placeholder="settings.accountCurrent" placeholder="Current password" autocomplete="current-password">
@@ -819,8 +829,8 @@ body > dialog{z-index:100}
   <label style="margin-top:10px" data-i18n="settings.incomingKey">Incoming Agent Key</label>
   <div class="ra-box" id="raBox">
     <div class="meta" data-i18n="settings.incomingHint">Copy this key into another Monitor NAS so it can send data here.</div>
-    <div class="ra-row"><span class="ra-lbl" data-i18n="settings.pushUrl">Push URL</span><input type="text" id="raUrl" readonly value=""><button type="button" id="raUrlCopy" data-i18n="settings.copy">Copy</button></div>
-    <div class="ra-row"><span class="ra-lbl" data-i18n="settings.incomingKey">Incoming Agent Key</span><input type="password" id="raToken" readonly value="" autocomplete="off"><button type="button" id="raTokShow" data-i18n="settings.show">Show</button><button type="button" id="raTokCopy" data-i18n="settings.copyToken">Copy token</button><button type="button" class="warn" id="raTokRotate" data-i18n="settings.rotateToken">Generate new token</button></div>
+    <div class="ra-row"><span class="ra-lbl" data-i18n="settings.pushUrl">Push URL</span><input type="text" id="raUrl" readonly value=""><button type="button" id="raUrlCopy" data-i18n="settings.copyAddress">Copy Address</button></div>
+    <div class="ra-row"><span class="ra-lbl" data-i18n="settings.incomingKey">Incoming Agent Key</span><input type="password" id="raToken" readonly value="" autocomplete="off"><button type="button" id="raTokShow" data-i18n="settings.show">Show</button><button type="button" id="raTokCopy" data-i18n="settings.copyKey">Copy Key</button><button type="button" class="warn" id="raTokRotate" data-i18n="settings.rotateToken">Generate new token</button></div>
     <div class="ra-list hidden" id="raList"></div>
   </div>
   <label style="margin-top:10px" data-i18n="settings.meshTitle">Send this server's data to…</label>
@@ -878,9 +888,59 @@ body > dialog{z-index:100}
     for(var j = 0; j < k.length; j++) h = (h * 31 + k.charCodeAt(j)) >>> 0;
     return h % NAS_COLOR_SCHEMES.length;
   }
-  function nasColorAttr(name, ip){
+  function nasColorAttr(name, ip, colors){
+    if(colors && colors.bg && colors.accent){
+      return {i: colors.index, cls: " nas-col", style: ' style="--nc:' + colors.accent + ';--nbg:' + colors.bg + '"'};
+    }
     var i = nasColorIndex(name, ip), sc = NAS_COLOR_SCHEMES[i] || NAS_COLOR_DEFAULTS[i] || NAS_COLOR_DEFAULTS[0];
     return {i: i, cls: " nas-col nas-style-" + i, style: ' style="--nc:' + sc.accent + ';--nbg:' + sc.bg + '"'};
+  }
+  var SCHEME_NAME_FALLBACK = ["White/Gray","Rose","Red","Orange/Amber","Lime","Green","Teal","Blue","Indigo","Purple"];
+  function schemeName(i){
+    return t("colors.names." + i, SCHEME_NAME_FALLBACK[i] || ("Scheme " + i));
+  }
+  function schemeLabel(i){
+    return "● " + i + " · " + schemeName(i);
+  }
+  function schemeColors(i){
+    return NAS_COLOR_SCHEMES[i] || NAS_COLOR_DEFAULTS[i] || NAS_COLOR_DEFAULTS[0];
+  }
+  function schemePreviewHtml(i){
+    var sc = schemeColors(i);
+    return '<span class="scheme-dot" style="background:' + esc(sc.accent) + '"></span>' + esc(schemeLabel(i));
+  }
+  function fillSchemeSelect(sel, current, includeAuto){
+    if(!sel) return;
+    var html = "";
+    if(includeAuto) html += '<option value="auto"' + (current == null || current === "" || current === "auto" ? " selected" : "") + '>' + esc(t("colors.auto", "Automatic")) + '</option>';
+    for(var i = 0; i < 10; i++){
+      html += '<option value="' + i + '"' + (String(current) === String(i) ? " selected" : "") + '>' + esc(schemeLabel(i)) + '</option>';
+    }
+    sel.innerHTML = html;
+    tintSchemeSelect(sel);
+  }
+  function tintSchemeSelect(sel){
+    if(!sel) return;
+    var v = sel.value;
+    var pill = sel.parentNode && sel.parentNode.querySelector ? sel.parentNode.querySelector(".scheme-pill") : null;
+    if(v === "auto" || v === "" || v == null){
+      sel.style.background = "";
+      sel.style.borderColor = "";
+      sel.style.color = "";
+      if(pill) pill.innerHTML = esc(t("colors.auto", "Automatic"));
+      return;
+    }
+    var i = parseInt(v, 10);
+    var sc = schemeColors(i);
+    sel.style.background = sc.bg;
+    sel.style.borderColor = sc.accent;
+    sel.style.color = sc.accent;
+    if(pill){
+      pill.style.background = sc.bg;
+      pill.style.color = sc.accent;
+      pill.style.borderColor = sc.accent;
+      pill.innerHTML = schemePreviewHtml(i);
+    }
   }
   function applyNasColorSchemes(payload){
     var schemes = (payload && payload.schemes) || NAS_COLOR_DEFAULTS;
@@ -970,7 +1030,83 @@ body > dialog{z-index:100}
     }catch(e){}
     return "en";
   }
-  var PLUGINS = {list: [], active: "monitor"};
+  var PLUGINS = {list: [], active: "monitor", loading: false};
+  var PLUGIN_HOST = {
+    bodyIds: null,
+    cleanups: [],
+    listeners: [],
+    wrapping: false,
+    origDocAdd: null,
+    origWinAdd: null
+  };
+  function hostBodySnapshot(){
+    PLUGIN_HOST.bodyIds = [];
+    Array.prototype.forEach.call(document.body.children, function(el){
+      PLUGIN_HOST.bodyIds.push(el);
+    });
+  }
+  function isHostBodyNode(el){
+    if(!el) return true;
+    if(PLUGIN_HOST.bodyIds && PLUGIN_HOST.bodyIds.indexOf(el) >= 0) return true;
+    var id = el.id || "";
+    if(id === "circuit-bg" || id === "pluginMount" || id === "toast" || id === "nas-color-live") return true;
+    if(el.tagName === "HEADER" || el.tagName === "MAIN" || el.tagName === "DIALOG" || el.tagName === "CANVAS") return true;
+    if(el.classList && (el.classList.contains("wrap") || el.classList.contains("toast"))) return true;
+    return false;
+  }
+  function wrapPluginListeners(){
+    if(PLUGIN_HOST.wrapping) return;
+    PLUGIN_HOST.wrapping = true;
+    PLUGIN_HOST.origDocAdd = document.addEventListener;
+    PLUGIN_HOST.origWinAdd = window.addEventListener;
+    document.addEventListener = function(type, fn, opts){
+      PLUGIN_HOST.listeners.push({target: document, type: type, fn: fn, opts: opts});
+      return PLUGIN_HOST.origDocAdd.call(document, type, fn, opts);
+    };
+    window.addEventListener = function(type, fn, opts){
+      PLUGIN_HOST.listeners.push({target: window, type: type, fn: fn, opts: opts});
+      return PLUGIN_HOST.origWinAdd.call(window, type, fn, opts);
+    };
+  }
+  function unwrapPluginListeners(){
+    if(!PLUGIN_HOST.wrapping) return;
+    if(PLUGIN_HOST.origDocAdd) document.addEventListener = PLUGIN_HOST.origDocAdd;
+    if(PLUGIN_HOST.origWinAdd) window.addEventListener = PLUGIN_HOST.origWinAdd;
+    PLUGIN_HOST.wrapping = false;
+  }
+  function beginPluginMount(){
+    hostBodySnapshot();
+    PLUGIN_HOST.cleanups = [];
+    PLUGIN_HOST.listeners = [];
+    window.__monitorPluginCleanup = function(fn){
+      if(typeof fn === "function") PLUGIN_HOST.cleanups.push(fn);
+    };
+    wrapPluginListeners();
+  }
+  function unmountPlugins(opts){
+    opts = opts || {};
+    unwrapPluginListeners();
+    (PLUGIN_HOST.cleanups || []).forEach(function(fn){
+      try{ fn(); }catch(e){}
+    });
+    PLUGIN_HOST.cleanups = [];
+    try{ window.dispatchEvent(new CustomEvent("monitor:plugin-unmount")); }catch(e){}
+    try{ document.dispatchEvent(new CustomEvent("monitor:plugin-unmount")); }catch(e){}
+    (PLUGIN_HOST.listeners || []).forEach(function(rec){
+      try{ rec.target.removeEventListener(rec.type, rec.fn, rec.opts); }catch(e){}
+    });
+    PLUGIN_HOST.listeners = [];
+    if(opts.clearContainer){
+      var mount = $("pluginMount");
+      if(mount) mount.innerHTML = "";
+    }
+    Array.prototype.slice.call(document.body.children).forEach(function(el){
+      if(!isHostBodyNode(el)){
+        try{ el.remove(); }catch(e){}
+      }
+    });
+    try{ delete window.__monitorPluginCleanup; }catch(e){ window.__monitorPluginCleanup = undefined; }
+  }
   function activateEmbeddedAssets(root){
     if(!root) return;
     Array.prototype.forEach.call(root.querySelectorAll("style"), function(old){
@@ -997,10 +1133,19 @@ body > dialog{z-index:100}
     wrap.className = "hidden";
     wrap.innerHTML = html || "";
     mount.appendChild(wrap);
+    beginPluginMount();
     activateEmbeddedAssets(wrap);
+    unwrapPluginListeners();
   }
   function setPluginView(id){
-    PLUGINS.active = id || "monitor";
+    var next = id || "monitor";
+    if(PLUGINS.active !== "monitor" && next !== PLUGINS.active){
+      unmountPlugins({clearContainer: next === "monitor"});
+    }
+    PLUGINS.active = next;
+    if(next !== "monitor" && !document.getElementById("pluginView-" + next) && !PLUGINS.loading){
+      loadPlugins();
+    }
     var mon = document.querySelector("main.wrap:not([id^='pluginView'])");
     if(mon) mon.classList.toggle("hidden", PLUGINS.active !== "monitor");
     Array.prototype.forEach.call(document.querySelectorAll("[id^='pluginView-']"), function(el){
@@ -1019,8 +1164,11 @@ body > dialog{z-index:100}
       });
     }
     document.title = PLUGINS.active === "monitor" ? "Monitor NAS" : (PLUGINS.active + " · Monitor NAS");
-    if(PLUGINS.active !== "monitor" && window.MonitorNASPlugins && window.MonitorNASPlugins[PLUGINS.active] && window.MonitorNASPlugins[PLUGINS.active].show){
-      window.MonitorNASPlugins[PLUGINS.active].show();
+    if(PLUGINS.active !== "monitor"){
+      hostBodySnapshot();
+      if(window.MonitorNASPlugins && window.MonitorNASPlugins[PLUGINS.active] && window.MonitorNASPlugins[PLUGINS.active].show){
+        window.MonitorNASPlugins[PLUGINS.active].show();
+      }
     }
   }
   function renderPluginTabs(info){
@@ -1047,16 +1195,20 @@ body > dialog{z-index:100}
     if(sw) sw.classList.toggle("hidden", !AUTH.authenticated);
   }
   function loadPlugins(){
-    if(!AUTH.authenticated){ renderPluginTabs({tabs: [], overflow: []}); return; }
+    if(!AUTH.authenticated){
+      unmountPlugins({clearContainer: true});
+      renderPluginTabs({tabs: [], overflow: []});
+      return;
+    }
+    if(PLUGINS.loading) return;
+    PLUGINS.loading = true;
     api("/api/plugins").then(function(info){
+      PLUGINS.loading = false;
       if(!info || !info.ok) return;
+      unmountPlugins({clearContainer: true});
       PLUGINS.list = info.plugins || [];
       var ids = {};
       (info.plugins || []).forEach(function(p){ ids[p.id] = true; });
-      Array.prototype.forEach.call(document.querySelectorAll("[id^='pluginView-']"), function(el){
-        var pid = el.id.replace("pluginView-", "");
-        if(!ids[pid]) el.remove();
-      });
       if(PLUGINS.active !== "monitor" && !ids[PLUGINS.active]) setPluginView("monitor");
       renderPluginTabs(info);
       (info.plugins || []).forEach(function(p){
@@ -1069,11 +1221,19 @@ body > dialog{z-index:100}
           }
           pluginMountHtml(p.id, fe.frontend.html || "");
           if(fe.frontend.js){
+            wrapPluginListeners();
             try{ (0, eval)(fe.frontend.js); }catch(e){ console.warn("plugin js", p.id, e); }
+            unwrapPluginListeners();
           }
         });
       });
-    }).catch(function(){});
+      if(PLUGINS.active !== "monitor"){
+        var view = document.getElementById("pluginView-" + PLUGINS.active);
+        if(view) view.classList.remove("hidden");
+        var mon = document.querySelector("main.wrap:not([id^='pluginView'])");
+        if(mon) mon.classList.add("hidden");
+      }
+    }).catch(function(){ PLUGINS.loading = false; });
   }
 
   function esc(s){
@@ -1082,6 +1242,39 @@ body > dialog{z-index:100}
     });
   }
   var toastTm = null;
+  function copyTextToClipboard(text){
+    text = String(text == null ? "" : text);
+    if(window.isSecureContext && navigator.clipboard && navigator.clipboard.writeText){
+      return navigator.clipboard.writeText(text).catch(function(){
+        return copyTextFallback(text);
+      });
+    }
+    return copyTextFallback(text);
+  }
+  function copyTextFallback(text){
+    return new Promise(function(resolve, reject){
+      try{
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.top = "-1000px";
+        ta.style.left = "-1000px";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        ta.setSelectionRange(0, ta.value.length);
+        var ok = false;
+        try{ ok = document.execCommand("copy"); }catch(e){ ok = false; }
+        document.body.removeChild(ta);
+        if(ok) resolve();
+        else reject(new Error("copy failed"));
+      }catch(err){
+        reject(err);
+      }
+    });
+  }
   function toast(msg){
     var el = $("toast"); if(!el) return;
     el.textContent = msg; el.classList.add("show");
@@ -1467,9 +1660,16 @@ function tempColor(t){
   // Aba "Portas" recolhida por padrão em cada cartão de NAS; estado aberto/fechado preservado entre refreshes.
   var openPortsTabs = new Set();
   function portsTabOpen(key, q){ return openPortsTabs.has(key) || !!q; }
-  function portsAccHtml(key, n, open){
-    return '<button type="button" class="ports-acc" data-ports-toggle="' + esc(key) + '" aria-expanded="' + (open ? 'true' : 'false') + '" title="' + (open ? 'Recolher' : 'Mostrar') + ' a lista de portas">' +
-      '<span class="pa-arrow">' + (open ? '▾' : '▸') + '</span><span>Portas</span><span class="pa-cnt">' + n + '</span></button>';
+  function portsSummaryText(sysN, scanN, hasCfg){
+    var totN = sysN + scanN;
+    if(hasCfg){
+      return t("home.portsSummary", "{total} Ports = {system} System + {scanned} Scanned", {total: totN, system: sysN, scanned: scanN});
+    }
+    return t("home.systemPortsOnly", "{n} System Ports", {n: sysN || totN});
+  }
+  function portsAccHtml(key, label, open){
+    return '<button type="button" class="ports-acc" data-ports-toggle="' + esc(key) + '" aria-expanded="' + (open ? 'true' : 'false') + '" title="' + esc(label) + '">' +
+      '<span class="pa-arrow">' + (open ? '▾' : '▸') + '</span><span>' + esc(label) + '</span></button>';
   }
   function dedRange(h){
     if(h.range && h.range.length === 2) return [Number(h.range[0]), Number(h.range[1])];
@@ -1500,7 +1700,7 @@ function tempColor(t){
   function sysToggleHtml(key, n, open){
     if(!n) return "";
     return '<div class="sys-toggle"><button type="button" data-sys-toggle="' + esc(key) + '" aria-expanded="' + (open ? 'true' : 'false') + '">' +
-      (open ? '− ocultar ' : '+ ') + n + ' porta' + (n === 1 ? '' : 's') + ' do sistema' + (open ? '' : '') + '</button></div>';
+      (open ? t("home.hideSystemPorts", "− hide {n} system ports", {n: n}) : t("home.showSystemPorts", "+ {n} system ports", {n: n})) + '</button></div>';
   }
 
   var nestOpen = {};
@@ -1777,14 +1977,12 @@ function tempColor(t){
       var pKey = "local:" + h.ip;
       var pOpen = portsTabOpen(pKey, q);
       var pBody = out.slice(pStart);
-      out = out.slice(0, pStart) + portsAccHtml(pKey, ports.length, pOpen) +
+      var sumLbl = portsSummaryText(sp.sys.length, sp.app.length, true);
+      out = out.slice(0, pStart) + portsAccHtml(pKey, sumLbl, pOpen) +
             '<div class="ports-body' + (pOpen ? '' : ' collapsed') + '">' + pBody + '</div>';
     } else if(h.dedicated && !hasPortsCfg){
       out = out.slice(0, pStart);
-    }
-    if(h.dedicated){
-      var sysN = sp.sys.length, scanN = sp.app.length, totN = sysN + scanN;
-      out += '<div class="ports-foot">' + esc(t("home.portsSummary", "{total} ports · {system} System + {scanned} Scanned", {total: totN, system: sysN, scanned: scanN})) + '</div>';
+      out += '<div class="ports-foot">' + esc(portsSummaryText(sp.sys.length, sp.app.length, false)) + '</div>';
     }
 
     if(h.dedicated && h.free && hasPortsCfg){
@@ -1920,7 +2118,7 @@ function tempColor(t){
         $("inPass").value = "";
         $("dlgLogin").close();
         setAuth(j);
-        toast("Bem-vindo, " + j.username + ".");
+        toast(t("login.welcome", "Welcome, {name}.", {name: j.username}));
         load();
       } else {
         errEl.textContent = (j && j.error) || "Usuário ou senha inválidos.";
@@ -1937,7 +2135,7 @@ function tempColor(t){
   $("btnLogout").addEventListener("click", function(){
     api("/api/auth/logout", {}).then(function(){
       setAuth({authenticated: false});
-      toast("Sessão encerrada.");
+      toast(t("login.signedOut", "Signed out."));
       load();
     });
   });
@@ -1960,9 +2158,7 @@ function tempColor(t){
     var fb = ev.target.closest("button[data-free]");
     if(fb){
       var v = fb.dataset.free;
-      if(navigator.clipboard && navigator.clipboard.writeText){
-        navigator.clipboard.writeText(v).then(function(){ toast("Porta " + v + " copiada."); }, function(){ toast("Porta livre: " + v); });
-      } else { toast("Porta livre: " + v); }
+      copyTextToClipboard(v).then(function(){ toast("Porta " + v + " copiada."); }, function(){ toast("Porta livre: " + v); });
       return;
     }
     var focusBtn = ev.target.closest("[data-focus-ip]");
@@ -2080,6 +2276,11 @@ function tempColor(t){
       html += '<option value="' + esc(p.ip) + '"' + (h.parent_ip === p.ip ? " selected" : "") + '>' + esc(lab) + '</option>';
     });
     sel.innerHTML = html;
+    var curScheme = NAS_COLOR_MAP[h.ip];
+    if(curScheme == null) curScheme = NAS_COLOR_MAP[deviceTitle(h)];
+    if($("dvScheme")){
+      fillSchemeSelect($("dvScheme"), curScheme == null ? nasColorIndex(deviceTitle(h), h.ip) : curScheme, false);
+    }
     $("dlgDevice").showModal();
     setTimeout(function(){ $("dvName").focus(); }, 50);
   }
@@ -2102,11 +2303,21 @@ function tempColor(t){
     var ip = deviceEditIp;
     var name = $("dvName").value;
     var parent = $("dvParent").value || null;
+    var scheme = $("dvScheme") ? $("dvScheme").value : "";
     api("/api/alias", {kind:"host", ip: ip, label: name}).then(function(j){
       if(!j.ok){ toast(j.error || t("common.error", "Erro")); return; }
       return saveDeviceLink(ip, parent);
+    }).then(function(){
+      if(scheme === "" || scheme == null) return;
+      var map = Object.assign({}, NAS_COLOR_MAP || {});
+      map[ip] = parseInt(scheme, 10);
+      return api("/api/config", {nas_color_map: map}).then(function(cj){
+        if(cj && cj.nas_colors) applyNasColorSchemes(cj.nas_colors);
+        load();
+      });
     });
   });
+  if($("dvScheme")) $("dvScheme").addEventListener("change", function(){ tintSchemeSelect($("dvScheme")); });
 
   // Configurações + TrueNAS API Keys + Telegram
   function renderTk(cfgData){
@@ -2137,9 +2348,6 @@ function tempColor(t){
     }).join("");
   }
 
-  function schemeLabel(i){
-    return t("colors.scheme", "Esquema") + " " + i;
-  }
   function renderColorEditor(payload){
     var schemes = (payload && payload.schemes) || NAS_COLOR_SCHEMES;
     var box = $("cfgColors");
@@ -2147,6 +2355,7 @@ function tempColor(t){
     box.innerHTML = schemes.map(function(s, i){
       return '<div class="color-row" data-scheme="' + i + '">' +
         '<span class="sw" style="background:' + esc(s.bg) + ';box-shadow:inset 0 -3px 0 ' + esc(s.accent) + '"></span>' +
+        '<span class="scheme-name">' + schemePreviewHtml(i) + '</span>' +
         '<label class="color-pair"><span data-i18n="colors.bg">Fundo</span>' +
           '<input type="color" data-role="bg" value="' + esc(s.bg) + '">' +
           '<input type="text" data-role="bghex" maxlength="7" value="' + esc(s.bg) + '" spellcheck="false"></label>' +
@@ -2205,8 +2414,12 @@ function tempColor(t){
       for(var i = 0; i < 10; i++){
         opts += '<option value="' + i + '"' + (String(cur) === String(i) ? " selected" : "") + '>' + esc(schemeLabel(i)) + '</option>';
       }
-      return '<div class="r"><span>' + esc(tg.label) + '</span><select data-colormap="' + esc(tg.key) + '">' + opts + '</select></div>';
+      return '<div class="r"><span>' + esc(tg.label) + '</span><div class="scheme-pick"><select class="scheme-select" data-colormap="' + esc(tg.key) + '">' + opts + '</select><span class="scheme-pill"></span></div></div>';
     }).join("");
+    Array.prototype.forEach.call(box.querySelectorAll("select[data-colormap]"), function(sel){
+      tintSchemeSelect(sel);
+      sel.addEventListener("change", function(){ tintSchemeSelect(sel); });
+    });
   }
   function collectColorSchemes(){
     var rows = $("cfgColors") ? $("cfgColors").querySelectorAll(".color-row") : [];
@@ -2321,6 +2534,7 @@ function tempColor(t){
           ? (t("settings.tgOn", "Active") + " · " + (tg.chat_id || "-") + (tg.bot_token_masked ? " · " + tg.bot_token_masked : ""))
           : t("settings.tgOff", "Not configured.");
       }
+      unmountPlugins({clearContainer: true});
       load();
       loadPlugins();
     });
@@ -2345,7 +2559,7 @@ function tempColor(t){
     list = Array.isArray(list) ? list : [];
     box.innerHTML = list.map(function(p, i){
       return '<div class="r" data-plugin-row="' + i + '">' +
-        '<input type="text" data-plugin-title maxlength="80" value="' + esc(p.title || "") + '" placeholder="Title">' +
+        '<input type="text" data-plugin-title maxlength="80" value="' + esc(p.title || "") + '" placeholder="' + esc(t("settings.pluginTitle", "Title")) + '">' +
         '<input type="text" data-plugin-file maxlength="80" value="' + esc(p.file || "") + '" placeholder="plugin.py or plugin.html">' +
         '<button type="button" data-plugin-rm="' + i + '">' + esc(t("settings.removeMonitor", "Remove")) + '</button></div>';
     }).join("");
@@ -2947,7 +3161,7 @@ function tempColor(t){
   function remotePortsHtml(r){
     var ports = Array.isArray(r.ports) ? r.ports : [];
     var conts = Array.isArray(r.docker_containers) ? r.docker_containers : [];
-    if(!ports.length && !conts.length && !r.docker_summary) return "";
+    if(!ports.length && !conts.length && !r.docker_summary && !(r.free && r.free.total) && !r.ports_spec) return "";
     var key = "remote:" + r.nas_id;
     var sp = splitPorts(ports, r, true);
     var open = !!showSysPorts[key];
@@ -2956,6 +3170,7 @@ function tempColor(t){
     sp.sys.forEach(function(pp){ sysSet[pp.port + "|" + (pp.proto || "")] = 1; });
     var out = '<div class="remote-apps">';
     var pOpen = portsTabOpen(key, "");
+    var hasCfg = !!(r.ports_spec || (r.configured_ports && r.configured_ports.length) || (r.free && r.free.total));
     var meta = [];
     var ds = r.docker_summary;
     if(ds && ds.total != null) meta.push('<span class="pill-s' + (ds.stopped ? '' : '') + '">Docker: ' + (ds.running || 0) + ' em execução de ' + ds.total + '</span>');
@@ -2964,7 +3179,9 @@ function tempColor(t){
     var ups = (Array.isArray(r.truenas_apps) ? r.truenas_apps : []).filter(function(a){ return a.upgrade_available; });
     if(ups.length) meta.push('<span class="pill-s tip"' + tipAttr("Atualizações de apps (" + ups.length + ")", ups.map(function(u){ return {x: u.name || "?"}; })) + '>↑ ' + ups.length + ' app' + (ups.length === 1 ? '' : 's') + ' com atualização</span>');
     if(meta.length) out += '<div class="remote-meta">' + meta.join("") + '</div>';
-    out += portsAccHtml(key, ports.length, pOpen) + '<div class="ports-body' + (pOpen ? '' : ' collapsed') + '">';
+    var sumLbl = portsSummaryText(sp.sys.length, sp.app.length, hasCfg);
+    if(hasCfg) out += portsAccHtml(key, sumLbl, pOpen) + '<div class="ports-body' + (pOpen ? '' : ' collapsed') + '">';
+    else out += '<div class="ports-body">';
     if(visible.length){
       out += '<table><tbody>';
       visible.forEach(function(pp){
@@ -2993,6 +3210,20 @@ function tempColor(t){
     }
     out += sysToggleHtml(key, sp.sys.length, open);
     out += '</div>';
+    if(!hasCfg) out += '<div class="ports-foot">' + esc(sumLbl) + '</div>';
+    if(hasCfg && r.free && r.free.total){
+      var f = r.free, usedSet = {};
+      (f.used||[]).forEach(function(p){ usedSet[p] = 1; });
+      var next = (f.free||[]).slice(0, 5);
+      out += '<details class="free" data-ip="' + esc(r.nas_ip || r.nas_id) + '"><summary>' +
+             '<span>' + esc(t("home.freePorts", "Free ports in range")) + ' <span class="cnt">' + esc(t("home.freeCount", "{free} free of {total}", {free: f.free_count, total: f.total})) + '</span></span>' +
+             '<span class="nx">' + (next.length ? esc(t("home.nextFree", "next: {ports}", {ports: next.join(", ")})) : esc(t("home.noneFree", "none free"))) + ' ▾</span></summary>';
+      out += '<div class="freelist">';
+      for(var p = f.start; p <= f.end; p++){
+        out += usedSet[p] ? '<span class="badge used">' + p + '</span>' : '<button class="badge" data-free="' + p + '" title="' + p + '">' + p + '</button>';
+      }
+      out += '</div></details>';
+    }
     return out + '</div>';
   }
 
@@ -3037,7 +3268,7 @@ function tempColor(t){
     var appUpgs = (Array.isArray(r.truenas_apps) ? r.truenas_apps : []).filter(function(a){
       return a && (a.upgrade_available || a.image_updates_available);
     });
-    var rcol = nasColorAttr(name, r.nas_id);
+    var rcol = nasColorAttr(name, r.nas_id, r.colors || r.palette);
     var out = '<div class="card hl remote' + rcol.cls + (on ? '' : ' off') + '"' + rcol.style + ' data-remote-card="' + esc(r.nas_id) + '"><div class="ch"><div class="ch-top rem-top"><div class="ch-title">';
     var rip = r.nas_ip || r.local_ip || "";
     out += '<span class="dot ' + (on ? 'on' : 'off') + '"></span><span class="srv-name">' + esc(name) + '</span>' +
@@ -3079,9 +3310,7 @@ function tempColor(t){
 
   function raCopy(text, okMsg){
     if(!text) return;
-    if(navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(text).then(function(){ toast(okMsg); }, function(){ toast("Não foi possível copiar."); });
-    } else { toast("Não foi possível copiar."); }
+    copyTextToClipboard(text).then(function(){ toast(okMsg); }, function(){ toast(t("common.copyFail", "Could not copy.")); });
   }
   function raLoadConfig(){
     if(!AUTH.authenticated) return;
@@ -3101,8 +3330,8 @@ function tempColor(t){
   }
   (function(){
     if(!$("raBox")) return;
-    $("raUrlCopy").addEventListener("click", function(){ raCopy($("raUrl").value, "URL de envio copiada."); });
-    $("raTokCopy").addEventListener("click", function(){ raCopy($("raToken").value, "Token copiado."); });
+    $("raUrlCopy").addEventListener("click", function(){ raCopy($("raUrl").value, t("settings.addressCopied", "Address copied.")); });
+    $("raTokCopy").addEventListener("click", function(){ raCopy($("raToken").value, t("settings.keyCopied", "Key copied.")); });
     $("raTokShow").addEventListener("click", function(){
       var i = $("raToken"), show = i.type === "password";
       i.type = show ? "text" : "password";
@@ -3118,6 +3347,19 @@ function tempColor(t){
       }).catch(function(){ toast("Falha de conexão."); }).finally(function(){ b.disabled = false; });
     });
     $("gridRemote").addEventListener("click", function(ev){
+      var fb = ev.target.closest ? ev.target.closest("button[data-free]") : null;
+      if(fb){
+        var v = fb.dataset.free;
+        copyTextToClipboard(v).then(function(){ toast(String(v)); }, function(){ toast(String(v)); });
+        return;
+      }
+      var portsBtn = ev.target.closest ? ev.target.closest("[data-ports-toggle]") : null;
+      if(portsBtn){
+        var k = portsBtn.getAttribute("data-ports-toggle");
+        if(openPortsTabs.has(k)) openPortsTabs.delete(k); else openPortsTabs.add(k);
+        render(); renderRemote();
+        return;
+      }
       var rs = ev.target.closest ? ev.target.closest("button.rem-rescan[data-remote-rescan]") : null;
       if(rs){
         if(!AUTH.authenticated) return;

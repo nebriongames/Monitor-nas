@@ -72,7 +72,19 @@
     "mapTitle": "Esquema por servidor",
     "mapHint": "Opcional. Sem escolha, o servidor usa a rotação automática dos 10 esquemas.",
     "mapEmpty": "Nenhum servidor dedicado visível ainda.",
-    "auto": "Automático"
+    "auto": "Automático",
+    "names": {
+      "0": "Branco/Cinza",
+      "1": "Rosa",
+      "2": "Vermelho",
+      "3": "Laranja/Âmbar",
+      "4": "Lima",
+      "5": "Verde",
+      "6": "Turquesa",
+      "7": "Azul",
+      "8": "Índigo",
+      "9": "Roxo"
+    }
   },
   "home": {
     "dedicated": "Servidores Monitorados",
@@ -101,7 +113,10 @@
     "range": "Faixa",
     "system": "Sistema",
     "scanned": "Escaneadas",
-    "portsSummary": "{total} portas · {system} Sistema + {scanned} Escaneadas",
+    "portsSummary": "{total} Portas = {system} Sistema + {scanned} Escaneadas",
+    "systemPortsOnly": "{n} Portas do Sistema",
+    "showSystemPorts": "+ {n} portas do sistema",
+    "hideSystemPorts": "− ocultar {n} portas do sistema",
     "portsFooter": "Portas",
     "remoteSection": "NAS remotos",
     "loadError": "Falha ao carregar o monitor",
@@ -154,7 +169,9 @@
     "name": "Nome",
     "linkHint": "Escolha o roteador ou ponto de acesso onde este aparelho está ligado.",
     "linkSaved": "Vínculo salvo.",
-    "namePlaceholder": "Deixe vazio para usar o nome automático"
+    "namePlaceholder": "Deixe vazio para usar o nome automático",
+    "link": "Vínculo",
+    "scheme": "Esquema"
   },
   "settings": {
     "scanInterval": "Intervalo da verificação automática (minutos)",
@@ -173,6 +190,7 @@
     "pluginsTitle": "Plugins (Título + Arquivo)",
     "pluginsHint": "Os arquivos são carregados de /data/plugins/. Extensões aceitas: .py e .html. Máximo de 5 plugins.",
     "pluginAdd": "Adicionar plugin",
+    "pluginTitle": "Título",
     "usersTitle": "Usuários do painel",
     "userName": "usuário",
     "userPass": "senha",
@@ -196,6 +214,10 @@
     "remoteHint": "NAS fora da rede local enviam as métricas do agente infos para esta URL usando o token abaixo. O token é secreto.",
     "pushUrl": "URL de envio",
     "copy": "Copiar",
+    "copyAddress": "Copiar Endereço",
+    "copyKey": "Copiar Chave",
+    "addressCopied": "Endereço copiado.",
+    "keyCopied": "Chave copiada.",
     "show": "Mostrar",
     "hide": "Ocultar",
     "copyToken": "Copiar token",
@@ -229,7 +251,7 @@
     "incomingKey": "Chave de agente de entrada",
     "incomingHint": "Copie esta chave em outro Monitor NAS para que ele envie dados para cá.",
     "accountTitle": "Conta",
-    "accountHint": "Altere o usuário ou a senha de acesso. ADMIN_PASS no ambiente volta a valer no próximo reinício.",
+    "accountHint": "Altere o usuário e/ou a senha de acesso e clique em Atualizar Conta.",
     "accountUser": "Usuário",
     "accountCurrent": "Senha atual",
     "accountNew": "Nova senha",

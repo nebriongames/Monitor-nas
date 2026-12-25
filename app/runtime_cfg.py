@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Constants and config normalization for Monitor NAS 1.4.0."""
+"""Constants and config normalization for Monitor NAS 1.4.1."""
 from __future__ import annotations
 
 import ipaddress

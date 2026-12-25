@@ -268,9 +268,9 @@ def test_pdf_respects_language(data_dir, monkeypatch):
 
 def test_version_is_140():
     import paths
-    assert paths.MONITOR_VERSION == "1.4.0" or os.environ.get("MONITOR_VERSION") == "1.4.0"
+    assert paths.MONITOR_VERSION == "1.4.1" or os.environ.get("MONITOR_VERSION") == "1.4.1"
     readme = open(os.path.join(os.path.dirname(os.path.dirname(__file__)), "README.md"), encoding="utf-8").read()
-    assert "1.4.0" in readme
+    assert "1.4.1" in readme
     assert "English" in readme
     html = open(os.path.join(os.path.dirname(os.path.dirname(__file__)), "app", "index.html"), encoding="utf-8").read()
     assert 'lang="en"' in html
